@@ -25,7 +25,7 @@ export default class TokenBarExtension extends Extension {
         this._pending = null;
         this._lastWarning = null;
 
-        this._indicator = new TokenIndicator();
+        this._indicator = new TokenIndicator(GLib.build_filenamev([this.path, 'icons']));
         this._indicator.connectRefresh(() => this._refresh());
         // Caja derecha, a la izquierda del reloj y de los iconos del sistema:
         // la caja izquierda ya la ocupa monitor-bar y en 1920 px ambos juntos

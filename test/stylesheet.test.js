@@ -74,8 +74,20 @@ check('stylesheet.css separa icono y texto con padding del icono',
     /\.token-bar-icon[^}]*\{[^}]*padding-right:\s*[1-9]\d*px/s.test(css));
 check('stylesheet.css separa texto y valor con padding del texto',
     /\.token-bar-label[^}]*\{[^}]*padding-right:\s*[1-9]\d*px/s.test(css));
-check('stylesheet.css dibuja los iconos con Symbols Nerd Font',
-    /\.token-bar-icon\s*\{[^}]*font-family:\s*"?Symbols Nerd Font"?/s.test(css));
+for (const name of ['opencode', 'openai']) {
+    const path = GLib.build_filenamev([repoRoot(), 'extension', 'icons', `${name}.png`]);
+    let bytes = null;
+    try {
+        const [ok, contents] = GLib.file_get_contents(path);
+        bytes = ok ? contents : null;
+    } catch {
+        bytes = null;
+    }
+    check(`icons/${name}.png existe y es PNG`,
+        bytes !== null && bytes.length > 8 &&
+        bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47,
+        bytes ? `bytes=${bytes.length}` : 'no existe');
+}
 check('stylesheet.css fija el ancho de la columna de valor',
     /\.token-bar-value\s*\{[^}]*min-width:\s*[1-9]\d*(?:\.\d+)?em/s.test(css));
 check('stylesheet.css no usa spacing CSS (St 51 no lo aplica a StBoxLayout)',

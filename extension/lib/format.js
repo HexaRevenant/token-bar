@@ -6,13 +6,13 @@
  *  semanal y mensual; OpenAI: las ventanas que publique la API); el menú las
  *  lista con su reinicio.
  *
- *  Iconos: Nerd Fonts, cubiertos por «Symbols Nerd Font». Se verificaron contra
- *  la cobertura de la fuente instalada.
+ *  Iconos: nombres de archivo en extension/icons/<nombre>.png (logos oficiales
+ *  de OpenCode y OpenAI en blanco, para la barra oscura).
  */
 
 export const ICONS = {
-    opencode: '\uf121', // nf-fa-code
-    openai: '\uf0e7',   // nf-fa-bolt
+    opencode: 'opencode',
+    openai: 'openai',
 };
 
 /** Separador entre grupos de la barra. La extensión dibuja uno tenue por su

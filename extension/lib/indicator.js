@@ -1,9 +1,9 @@
 /** El botón de la barra: un grupo por proveedor (icono, nombre y cada ventana
  *  con su porcentaje restante) y un menú desplegable con el detalle.
  *
- *  Cada grupo es un St.BoxLayout: icono en «Symbols Nerd Font», nombre del
- *  proveedor y, por cada ventana, su etiqueta corta (5h, sem, mes…) y el valor.
- *  El aire entre labels y entre grupos lo fija stylesheet.css.
+ *  Cada grupo es un St.BoxLayout: logo del proveedor (PNG en extension/icons/),
+ *  nombre y, por cada ventana, su etiqueta corta (H, S, M…) y el valor. El aire
+ *  entre labels y entre grupos lo fija stylesheet.css.
  *
  *  La barra se arma con `formatGroups` y el menú con `menuSections`, ambos a
  *  partir del último JSON del ayudante. Mientras el menú está abierto, cada
@@ -12,6 +12,8 @@
  */
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
@@ -28,16 +30,18 @@ const SEPARATOR_CLASS = 'token-bar-separator';
 const TAG_CLASS = 'token-bar-window-tag';
 const DOT_CLASS = 'token-bar-dot';
 const DOT_TEXT = '·';
+const ICON_SIZE = 16;
 const LEVEL_CLASSES = ['token-bar-level-warn', 'token-bar-level-danger'];
 
 // `GObject.registerClass` es obligatorio: una subclase de `PanelMenu.Button` sin
 // registrar no tiene GType y el shell falla al crearla.
 export const TokenIndicator = GObject.registerClass(
 class TokenIndicator extends PanelMenu.Button {
-    constructor() {
+    constructor(iconDir = null) {
         // Con menú (el último argumento en false): un clic abre el detalle.
         super(0.0, 'Cuota de OpenCode Go y OpenAI', false);
 
+        this._iconDir = iconDir;
         this._box = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._box);
 
@@ -133,11 +137,16 @@ class TokenIndicator extends PanelMenu.Button {
                 style_class: GROUP_CLASS,
                 y_align: Clutter.ActorAlign.CENTER,
             });
-            group.add_child(new St.Label({
-                text: list[index].icon,
+            const icon = new St.Icon({
                 style_class: ICON_CLASS,
+                icon_size: ICON_SIZE,
                 y_align: Clutter.ActorAlign.CENTER,
-            }));
+            });
+            if (this._iconDir) {
+                const path = GLib.build_filenamev([this._iconDir, `${list[index].icon}.png`]);
+                icon.set_gicon(Gio.FileIcon.new(Gio.File.new_for_path(path)));
+            }
+            group.add_child(icon);
             const label = new St.Label({
                 text: list[index].label,
                 style_class: LABEL_CLASS,
@@ -244,6 +253,7 @@ class TokenIndicator extends PanelMenu.Button {
 
     destroy() {
         this._box = null;
+        this._iconDir = null;
         this._signature = null;
         this._stats = null;
         this._refreshHandler = null;

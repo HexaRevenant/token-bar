@@ -14,10 +14,6 @@ if ! command -v python3 >/dev/null; then
     exit 1
 fi
 
-if ! fc-match -f '%{family[0]}' "Symbols Nerd Font" 2>/dev/null | grep -qx "Symbols Nerd Font"; then
-    echo "aviso: falta «Symbols Nerd Font»; los iconos se verán como cuadraditos." >&2
-fi
-
 echo "==> extensión del panel en ${EXT_DIR}/${UUID}"
 mkdir -p "${EXT_DIR}"
 

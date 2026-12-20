@@ -19,9 +19,7 @@
     padding-right: 4px;
 }
 
-.token-bar-icon {
-    font-family: "Symbols Nerd Font";
-}
+/* El icono es un St.Icon con el PNG del logo; ya lleva su padding arriba. */
 
 .token-bar-value,
 .token-bar-separator {

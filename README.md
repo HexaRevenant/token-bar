@@ -9,8 +9,9 @@ GNOME, con el detalle de cada ventana en el menú:
 
 Cada ventana lleva delante su etiqueta corta: **H** = últimas 5 horas, **S** =
 semanal, **M** = mensual (OpenAI usa la etiqueta según la duración de su
-ventana: H, D, S, M…). Los iconos son de Nerd Fonts y se dibujan con **Symbols
-Nerd Font**; el texto y los valores usan la fuente del panel.
+ventana: H, D, S, M…). Los iconos son los logos oficiales de OpenCode y de
+OpenAI en PNG blanco (`extension/icons/`); el texto y los valores usan la
+fuente del panel.
 
 ![Vista previa de token-bar](docs/preview.png)
 
@@ -97,7 +98,8 @@ directorio al iniciar la sesión, así que la barra aparece al **cerrar y volver
 entrar**. En Wayland no se puede reiniciar el shell en caliente.
 
 Para deshabilitarla: `gnome-extensions disable token-bar@hexarevenant.github.io`.
-Requiere `python3` (presente en Ubuntu) y, para los iconos, «Symbols Nerd Font».
+Requiere `python3` (presente en Ubuntu). Los iconos viajan dentro de la
+extensión (`extension/icons/opencode.png` y `openai.png`).
 
 ## Uso manual del ayudante
 
@@ -118,6 +120,7 @@ extension/
   helper/quota_stats.py    credenciales + APIs de uso -> JSON de cuota
   lib/format.js            formato de porcentajes, ventanas, reinicios y menú
   lib/indicator.js         botón de la barra y menú desplegable
+  icons/                   logos oficiales en PNG blanco (opencode, openai)
 install.sh                 enlace simbólico + habilitación
 test/
   quota_stats_test.py      ayudante con fixtures y fetch inyectado (unittest)
