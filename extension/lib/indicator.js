@@ -33,6 +33,9 @@ const DOT_TEXT = '·';
 // 14 px: los logos llenan todo el PNG, así que a 16 se veían más altos que los
 // iconos simbólicos del sistema (13-15 px visibles).
 const ICON_SIZE = 14;
+const MENU_ICON_SIZE = 16;
+const METER_WIDTH = 280;
+const METER_HEIGHT = 6;
 const LEVEL_CLASSES = ['token-bar-level-warn', 'token-bar-level-danger'];
 
 // `GObject.registerClass` es obligatorio: una subclase de `PanelMenu.Button` sin
@@ -208,18 +211,17 @@ class TokenIndicator extends PanelMenu.Button {
         } else {
             for (const section of menuSections(this._stats)) {
                 this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-
-                const header = new PopupMenu.PopupMenuItem(section.title, {reactive: false});
-                header.add_style_class_name('token-bar-section');
-                this.menu.addMenuItem(header);
+                this._addSectionHeader(section);
 
                 if (section.error) {
                     this._addNote(section.error, 'token-bar-error');
                     continue;
                 }
 
-                for (const row of section.rows)
-                    this._addRow(row);
+                for (const window of section.windows)
+                    this._addWindow(window);
+                for (const extra of section.extras)
+                    this._addRow(extra);
             }
 
             this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -235,6 +237,90 @@ class TokenIndicator extends PanelMenu.Button {
         const prefs = new PopupMenu.PopupMenuItem('Configurar credenciales…');
         prefs.connect('activate', () => this._prefsHandler?.());
         this.menu.addMenuItem(prefs);
+    }
+
+    _addSectionHeader(section) {
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        const box = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
+
+        if (this._iconDir) {
+            const path = GLib.build_filenamev([this._iconDir, `${section.icon}.png`]);
+            box.add_child(new St.Icon({
+                style_class: 'token-bar-menu-logo',
+                icon_size: MENU_ICON_SIZE,
+                gicon: Gio.FileIcon.new(Gio.File.new_for_path(path)),
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+
+        box.add_child(new St.Label({
+            text: section.title,
+            style_class: 'token-bar-menu-header',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        item.add_child(box);
+        this.menu.addMenuItem(item);
+    }
+
+    _addWindow(window) {
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        const box = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'token-bar-window',
+            x_expand: true,
+        });
+
+        const top = new St.BoxLayout({x_expand: true});
+        const label = new St.Label({
+            text: window.label,
+            style_class: 'token-bar-window-label',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const percent = new St.Label({
+            text: `${window.percent} restante`,
+            style_class: 'token-bar-window-percent',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._applyLevel(percent, window.level);
+        top.add_child(label);
+        top.add_child(percent);
+        box.add_child(top);
+
+        const remaining = Math.max(0, Math.min(100, window.remaining));
+        const outer = new St.Widget({
+            style_class: 'token-bar-meter',
+            width: METER_WIDTH,
+            height: METER_HEIGHT,
+        });
+        const fill = new St.Widget({
+            style_class: 'token-bar-meter-fill',
+            width: Math.max(2, Math.round(METER_WIDTH * remaining / 100)),
+            height: METER_HEIGHT,
+        });
+        if (window.level === 'warn')
+            fill.add_style_class_name('token-bar-meter-warn');
+        else if (window.level === 'danger')
+            fill.add_style_class_name('token-bar-meter-danger');
+        else
+            fill.add_style_class_name('token-bar-meter-ok');
+        outer.add_child(fill);
+        box.add_child(outer);
+
+        const metaParts = [];
+        if (window.resets)
+            metaParts.push(`Se restablece ${window.resets}`);
+        if (window.status)
+            metaParts.push(`Estado: ${window.status}`);
+        if (metaParts.length > 0) {
+            box.add_child(new St.Label({
+                text: metaParts.join(' · '),
+                style_class: 'token-bar-window-meta',
+            }));
+        }
+
+        item.add_child(box);
+        this.menu.addMenuItem(item);
     }
 
     _addRow(row) {

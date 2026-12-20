@@ -61,9 +61,59 @@
 
 /* --- Menú desplegable ----------------------------------------------------- */
 
-.token-bar-title,
-.token-bar-section {
+.token-bar-title {
     font-weight: bold;
+}
+
+.token-bar-menu-header {
+    font-weight: bold;
+}
+
+.token-bar-menu-logo {
+    padding-right: 6px;
+}
+
+.token-bar-window {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.token-bar-window-label {
+    font-size: 14px;
+}
+
+.token-bar-window-percent {
+    font-size: 14px;
+    font-feature-settings: "tnum";
+    padding-left: 18px;
+}
+
+.token-bar-window-meta {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.6);
+    padding-top: 3px;
+}
+
+.token-bar-meter {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-radius: 3px;
+    margin-top: 6px;
+}
+
+.token-bar-meter-fill {
+    border-radius: 3px;
+}
+
+.token-bar-meter-ok {
+    background-color: #33d17a;
+}
+
+.token-bar-meter-warn {
+    background-color: #f6d32d;
+}
+
+.token-bar-meter-danger {
+    background-color: #ff6b6b;
 }
 
 .token-bar-menu-value {

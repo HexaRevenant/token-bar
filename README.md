@@ -28,8 +28,14 @@ juntos comprimen las etiquetas.
 | --- | --- |
 | Barra | Cada ventana con su etiqueta corta y su porcentaje **restante**; una fuente sin datos queda en «—» |
 | Color de cada valor | Normal (≥30%), aviso en amarillo (<30%) y peligro en rojo (<10%), ventana por ventana |
-| Menú (un clic) | Cada ventana con su % restante, estado si no es normal, hora local de reinicio; en OpenAI también créditos, reinicios de cuota y si el límite está alcanzado |
-| Menú, al pie | Hora de la última lectura y «Actualizar ahora» |
+| Menú (un clic) | Por proveedor, su logo y cabecera; por cada ventana, una barra de progreso con el % restante coloreada (verde ≥30%, amarillo <30%, rojo <10%), la etiqueta, el % y una línea con el reinicio o el estado; en OpenAI también créditos, reinicios de cuota y si el límite está alcanzado |
+| Menú, al pie | Hora de la última lectura, «Actualizar ahora» y «Configurar credenciales…» |
+
+El menú enseña por proveedor su logo y, por cada ventana, una barra de progreso
+con el % restante coloreada según el nivel (verde ≥30%, amarillo <30%, rojo
+<10%), la etiqueta, el % y una línea con el reinicio o el estado; además, en
+OpenAI, los créditos y reinicios de cuota, y al pie «Configurar credenciales…»
+y «Actualizar ahora».
 
 El porcentaje es siempre **lo que queda** (no lo consumido). En la barra,
 OpenCode Go muestra sus tres ventanas —`H` (últimas 5 horas), `S` (semanal) y

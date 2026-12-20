@@ -162,80 +162,102 @@ export function formatTime(ms) {
     return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-function opencodeRows(data) {
-    const rows = [];
-    for (const name of ['rolling', 'weekly', 'monthly']) {
-        const window = data.windows?.[name];
-        if (!window)
+function opencodeWindows(data) {
+    const windows = [];
+    for (const key of ['rolling', 'weekly', 'monthly']) {
+        const window = data.windows?.[key];
+        if (!window || !finite(window.remainingPercent))
             continue;
-        const percent = formatPercent(window.remainingPercent);
-        if (percent !== null)
-            rows.push({label: windowLabel('opencode', name, window), value: `${percent} restante`, kind: 'main'});
-        if (window.status && window.status !== 'ok')
-            rows.push({label: 'Estado', value: window.status, kind: 'detail'});
-        if (window.resetsAt) {
-            const reset = formatResetTime(Date.parse(window.resetsAt));
-            if (reset)
-                rows.push({label: 'Se restablece', value: reset, kind: 'detail'});
-        }
+        windows.push({
+            key,
+            label: windowLabel('opencode', key, window),
+            percent: formatPercent(window.remainingPercent),
+            remaining: window.remainingPercent,
+            level: quotaLevel(window.remainingPercent),
+            resets: window.resetsAt
+                ? formatResetTime(Date.parse(window.resetsAt))
+                : null,
+            status: window.status && window.status !== 'ok' ? window.status : null,
+        });
     }
-    return rows;
+    return windows;
 }
 
-function openaiRows(data) {
-    const rows = [];
-    for (const name of ['primary', 'secondary']) {
-        const window = data.windows?.[name];
-        if (!window)
+function openaiWindows(data) {
+    const windows = [];
+    for (const key of ['primary', 'secondary']) {
+        const window = data.windows?.[key];
+        if (!window || !finite(window.remainingPercent))
             continue;
-        const percent = formatPercent(window.remainingPercent);
-        if (percent !== null) {
-            rows.push({label: windowLabel('openai', name, window),
-                value: `${percent} restante`, kind: 'main'});
-        }
-        if (finite(window.resetAt)) {
-            const reset = formatResetTime(window.resetAt * 1000);
-            if (reset)
-                rows.push({label: 'Se restablece', value: reset, kind: 'detail'});
-        }
+        windows.push({
+            key,
+            label: windowLabel('openai', key, window),
+            percent: formatPercent(window.remainingPercent),
+            remaining: window.remainingPercent,
+            level: quotaLevel(window.remainingPercent),
+            resets: finite(window.resetAt)
+                ? formatResetTime(window.resetAt * 1000)
+                : null,
+            status: null,
+        });
     }
+    return windows;
+}
 
-    if (data.limitReached === true)
-        rows.push({label: 'Estado', value: 'límite alcanzado', kind: 'detail'});
+function openaiExtras(data) {
+    const extras = [];
+    if (data.limitReached === true) {
+        extras.push({label: 'Estado', value: 'límite alcanzado', kind: 'detail'});
+    }
 
     const credits = data.credits;
     if (credits) {
-        if (credits.unlimited === true)
-            rows.push({label: 'Créditos', value: 'ilimitados', kind: 'main'});
-        else if (finite(credits.balance))
-            rows.push({label: 'Créditos', value: String(credits.balance), kind: 'main'});
+        if (credits.unlimited === true) {
+            extras.push({label: 'Créditos', value: 'ilimitados', kind: 'main'});
+        } else if (finite(credits.balance)) {
+            extras.push({label: 'Créditos', value: String(credits.balance), kind: 'main'});
+        }
 
         if (finite(credits.available)) {
-            rows.push({label: 'Reinicios de cuota',
+            extras.push({
+                label: 'Reinicios de cuota',
                 value: `${credits.applicable ?? '—'} aplicables / ${credits.available} disponibles`,
-                kind: 'detail'});
+                kind: 'detail',
+            });
         }
     }
-    return rows;
+    return extras;
 }
 
-/** El menú como datos: una sección por proveedor con sus filas `{label, value,
- *  kind}` (`main` o `detail`). Una fuente caída trae `error` y ninguna fila. */
+/** El menú como datos: una sección por proveedor con su icono, sus ventanas
+ *  (`remaining` para la barra de progreso) y sus extras `{label, value, kind}`.
+ *  Una fuente caída trae `error` y ninguna ventana ni extra. */
 export function menuSections(stats) {
     return SOURCES.map(source => {
         const data = stats?.[source.key];
-        const section = {key: source.key, title: source.title, error: null, rows: []};
+        const section = {
+            key: source.key,
+            title: source.title,
+            icon: source.icon,
+            error: null,
+            windows: [],
+            extras: [],
+        };
 
         if (!data?.available) {
             section.error = data?.error || 'sin datos';
             return section;
         }
 
-        const rows = source.key === 'opencode' ? opencodeRows(data) : openaiRows(data);
-        if (rows.length === 0)
+        if (source.key === 'opencode') {
+            section.windows = opencodeWindows(data);
+        } else {
+            section.windows = openaiWindows(data);
+            section.extras = openaiExtras(data);
+        }
+
+        if (section.windows.length === 0 && section.extras.length === 0)
             section.error = 'sin datos de cuota';
-        else
-            section.rows = rows;
         return section;
     });
 }

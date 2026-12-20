@@ -27,10 +27,6 @@ function jsonEqual(name, actual, expected) {
     check(name, rendered === wanted, `esperaba ${wanted}, obtuve ${rendered}`);
 }
 
-function pairs(section) {
-    return section.rows.map(row => [row.label, row.value]);
-}
-
 // Fechas construidas en hora local: el resultado no depende de la zona horaria.
 const RESET_ROLLING = new Date(2026, 11, 18, 12, 45).toISOString();
 const RESET_WEEKLY = new Date(2026, 11, 21, 0, 0).toISOString();
@@ -179,45 +175,64 @@ equal('un reinicio inválido no se muestra', format.formatResetTime(null), null)
 
 const sections = format.menuSections(STATS);
 equal('el menú tiene una sección por proveedor', sections.length, 2);
-equal('la primera sección es OpenCode Go', sections[0].title, 'OpenCode Go');
-equal('la segunda sección es OpenAI · Codex', sections[1].title, 'OpenAI · Codex');
-equal('OpenCode Go no tiene error', sections[0].error, null);
-jsonEqual('filas de OpenCode Go', pairs(sections[0]), [
-    ['Últimas 5 horas', '75% restante'],
-    ['Se restablece', '18 dic 12:45'],
-    ['Semanal', '40% restante'],
-    ['Estado', 'rate-limited'],
-    ['Se restablece', '21 dic 00:00'],
-    ['Mensual', '90% restante'],
-]);
-jsonEqual('filas de OpenAI · Codex', pairs(sections[1]), [
-    ['Semanal', '96% restante'],
-    ['Se restablece', '19 dic 08:30'],
-    ['Créditos', '12'],
-    ['Reinicios de cuota', '2 aplicables / 3 disponibles'],
-]);
-check('las filas de detalle se marcan como detalle',
-    sections[0].rows.filter(row => row.kind === 'detail').length === 3,
-    JSON.stringify(sections[0].rows));
+jsonEqual('sección de OpenCode Go', sections[0], {
+    key: 'opencode',
+    title: 'OpenCode Go',
+    icon: 'opencode',
+    error: null,
+    windows: [
+        {key: 'rolling', label: 'Últimas 5 horas', percent: '75%', remaining: 75,
+            level: 'ok', resets: '18 dic 12:45', status: null},
+        {key: 'weekly', label: 'Semanal', percent: '40%', remaining: 40,
+            level: 'ok', resets: '21 dic 00:00', status: 'rate-limited'},
+        {key: 'monthly', label: 'Mensual', percent: '90%', remaining: 90,
+            level: 'ok', resets: null, status: null},
+    ],
+    extras: [],
+});
+jsonEqual('sección de OpenAI · Codex', sections[1], {
+    key: 'openai',
+    title: 'OpenAI · Codex',
+    icon: 'openai',
+    error: null,
+    windows: [
+        {key: 'primary', label: 'Semanal', percent: '96%', remaining: 96,
+            level: 'ok', resets: '19 dic 08:30', status: null},
+    ],
+    extras: [
+        {label: 'Créditos', value: '12', kind: 'main'},
+        {label: 'Reinicios de cuota', value: '2 aplicables / 3 disponibles', kind: 'detail'},
+    ],
+});
 
 const reached = format.menuSections({
     ...STATS,
     openai: {...STATS.openai, limitReached: true,
         credits: {unlimited: true, balance: null, available: null, applicable: null}},
 });
-jsonEqual('límite alcanzado y créditos ilimitados', pairs(reached[1]), [
-    ['Semanal', '96% restante'],
-    ['Se restablece', '19 dic 08:30'],
-    ['Estado', 'límite alcanzado'],
-    ['Créditos', 'ilimitados'],
+jsonEqual('límite alcanzado y créditos ilimitados', reached[1].extras, [
+    {label: 'Estado', value: 'límite alcanzado', kind: 'detail'},
+    {label: 'Créditos', value: 'ilimitados', kind: 'main'},
 ]);
 
 const empty = format.menuSections({
     ...STATS,
-    opencode: {available: true, error: null, windows: {rolling: null, weekly: null, monthly: null}},
+    opencode: {available: true, error: null,
+        windows: {rolling: {remainingPercent: null}, weekly: null}},
 });
 equal('un proveedor disponible sin ventanas explica que no hay datos', empty[0].error, 'sin datos de cuota');
-jsonEqual('un proveedor sin ventanas no tiene filas', empty[0].rows, []);
+jsonEqual('un proveedor sin ventanas no trae ventanas ni extras',
+    [empty[0].windows, empty[0].extras], [[], []]);
+
+const extrasOnly = format.menuSections({
+    ...STATS,
+    openai: {available: true, error: null, windows: {}, credits: {balance: 5, available: null}},
+});
+equal('extras sin ventanas no son un error', extrasOnly[1].error, null);
+jsonEqual('extras sin ventanas se conservan', extrasOnly[1].windows, []);
+jsonEqual('créditos sin ventanas se conservan', extrasOnly[1].extras, [
+    {label: 'Créditos', value: '5', kind: 'main'},
+]);
 
 const broken = format.menuSections({
     ...STATS,
@@ -225,9 +240,23 @@ const broken = format.menuSections({
 });
 equal('un proveedor caído expone el error en el menú', broken[0].error,
     'no encontré la credencial de OpenCode Go');
-jsonEqual('un proveedor caído no tiene filas', broken[0].rows, []);
-equal('un proveedor ausente queda en «sin datos»', sections.length === 2
-    ? format.menuSections({})[1].error : '', 'sin datos');
+jsonEqual('un proveedor caído no trae ventanas ni extras',
+    [broken[0].windows, broken[0].extras], [[], []]);
+const missing = format.menuSections({});
+equal('un proveedor ausente queda en «sin datos»', missing[1].error, 'sin datos');
+jsonEqual('un proveedor ausente no trae ventanas ni extras',
+    [missing[1].windows, missing[1].extras], [[], []]);
+
+const levels = format.menuSections({
+    ...STATS,
+    opencode: {available: true, error: null, windows: {
+        rolling: {remainingPercent: 5, status: 'ok', resetsAt: null},
+        weekly: {remainingPercent: 25, status: 'ok', resetsAt: null},
+        monthly: null,
+    }},
+});
+equal('5% restante es peligro en el menú', levels[0].windows[0].level, 'danger');
+equal('25% restante es aviso en el menú', levels[0].windows[1].level, 'warn');
 
 printerr(`${total - failures}/${total} comprobaciones OK`);
 System.exit(failures === 0 ? 0 : 1);
