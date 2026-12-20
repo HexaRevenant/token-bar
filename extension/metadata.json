@@ -1,0 +1,16 @@
+{
+  "uuid": "token-bar@hexarevenant.github.io",
+  "name": "Token Bar",
+  "description": "Tokens consumidos hoy por OpenCode y por OpenAI (Codex), siempre visibles en la barra superior.",
+  "url": "https://github.com/HexaRevenant/token-bar",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "version": 1
+}

@@ -1,0 +1,67 @@
+/* Aspecto de la barra y del menú. GNOME carga este archivo al activar la
+ * extensión.
+ *
+ * El aire icono↔texto↔valor es el padding derecho del icono y del texto: son
+ * labels separados, así el hueco no depende de contar espacios. El aire entre
+ * grupos vive en el padding del separador.
+ *
+ * Los valores de la barra llevan ancho mínimo fijo para que pasar de «0» a
+ * «184K» o de «9.9K» a «12.3K» no mueva el separador ni el resto de la barra.
+ */
+
+.token-bar-group {
+    font-size: 11px;
+}
+
+.token-bar-icon,
+.token-bar-label {
+    font-size: 11px;
+    padding-right: 4px;
+}
+
+.token-bar-icon {
+    font-family: "Symbols Nerd Font";
+}
+
+.token-bar-value,
+.token-bar-separator {
+    font-size: 11px;
+}
+
+.token-bar-value {
+    min-width: 4em;
+}
+
+.token-bar-separator {
+    color: rgba(255, 255, 255, 0.35);
+    padding: 0 10px;
+}
+
+/* --- Menú desplegable ----------------------------------------------------- */
+
+.token-bar-title,
+.token-bar-section {
+    font-weight: bold;
+}
+
+.token-bar-menu-value {
+    padding-left: 24px;
+    font-feature-settings: "tnum";
+}
+
+.token-bar-breakdown {
+    font-size: 11px;
+}
+
+.token-bar-subvalue {
+    font-size: 11px;
+}
+
+.token-bar-note {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.token-bar-error {
+    color: rgba(255, 150, 150, 0.95);
+}
