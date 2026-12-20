@@ -27,7 +27,7 @@ juntos comprimen las etiquetas.
 | Lugar | Dato |
 | --- | --- |
 | Barra | Cada ventana con su etiqueta corta y su porcentaje **restante**; una fuente sin datos queda en «—» |
-| Color de cada valor | Normal (≥50%), aviso en amarillo (<50%) y peligro en rojo (<20%), ventana por ventana |
+| Color de cada valor | Normal (≥30%), aviso en amarillo (<30%) y peligro en rojo (<10%), ventana por ventana |
 | Menú (un clic) | Cada ventana con su % restante, estado si no es normal, hora local de reinicio; en OpenAI también créditos, reinicios de cuota y si el límite está alcanzado |
 | Menú, al pie | Hora de la última lectura y «Actualizar ahora» |
 

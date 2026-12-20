@@ -48,11 +48,12 @@ equal('una cadena no se formatea', format.formatPercent('50'), null);
 
 // --- Niveles -----------------------------------------------------------------
 
-equal('50% restante es nivel normal', format.quotaLevel(50), 'ok');
-equal('49% restante es aviso', format.quotaLevel(49), 'warn');
-equal('20% restante es aviso', format.quotaLevel(20), 'warn');
-equal('19% restante es peligro', format.quotaLevel(19), 'danger');
+equal('30% restante es nivel normal', format.quotaLevel(30), 'ok');
+equal('29% restante es aviso', format.quotaLevel(29), 'warn');
+equal('10% restante es aviso', format.quotaLevel(10), 'warn');
+equal('9% restante es peligro', format.quotaLevel(9), 'danger');
 equal('0% restante es peligro', format.quotaLevel(0), 'danger');
+equal('50% restante es nivel normal', format.quotaLevel(50), 'ok');
 equal('sin dato no hay nivel', format.quotaLevel(null), null);
 equal('NaN no tiene nivel', format.quotaLevel(Number.NaN), null);
 
@@ -97,7 +98,7 @@ function withValues(list) {
 const groups = format.formatGroups(STATS);
 jsonEqual('la barra muestra cada ventana con su % restante y su nivel',
     withValues(groups),
-    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'warn'], ['M', '90%', 'ok']]],
+    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'ok'], ['M', '90%', 'ok']]],
         ['OpenAI', [['S', '96%', 'ok']]]]);
 check('cada grupo trae un icono', groups.every(group =>
     typeof group.icon === 'string' && group.icon !== ''));
@@ -107,12 +108,12 @@ const secondWindow = format.formatGroups({
     ...STATS,
     openai: {...STATS.openai, windows: {
         primary: {remainingPercent: 55, windowSeconds: 604800},
-        secondary: {remainingPercent: 10, windowSeconds: 18000},
+        secondary: {remainingPercent: 9, windowSeconds: 18000},
     }},
 });
 jsonEqual('OpenAI muestra todas sus ventanas presentes',
     withValues(secondWindow)[1],
-    ['OpenAI', [['S', '55%', 'ok'], ['H', '10%', 'danger']]]);
+    ['OpenAI', [['S', '55%', 'ok'], ['H', '9%', 'danger']]]);
 
 const partial = format.formatGroups({
     ...STATS,
@@ -120,7 +121,7 @@ const partial = format.formatGroups({
 });
 jsonEqual('un proveedor caído queda en «—» sin ocultar el otro',
     withValues(partial),
-    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'warn'], ['M', '90%', 'ok']]],
+    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'ok'], ['M', '90%', 'ok']]],
         ['OpenAI', [[null, '—', null]]]]);
 
 const none = format.formatGroups(null);

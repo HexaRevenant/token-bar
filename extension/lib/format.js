@@ -45,13 +45,14 @@ export function formatPercent(value) {
     return `${Math.round(value)}%`;
 }
 
-/** Nivel de aviso según el porcentaje restante. */
+/** Nivel de aviso según el porcentaje restante: normal ≥30%, aviso <30%,
+ *  peligro <10%. */
 export function quotaLevel(remaining) {
     if (!finite(remaining))
         return null;
-    if (remaining >= 50)
+    if (remaining >= 30)
         return 'ok';
-    if (remaining >= 20)
+    if (remaining >= 10)
         return 'warn';
     return 'danger';
 }
