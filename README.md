@@ -4,11 +4,13 @@ Cuota **restante** de OpenCode Go y de OpenAI (Codex) en la barra superior de
 GNOME, con el detalle de cada ventana en el menú:
 
 ```
- OpenCode 40% │  OpenAI 96%
+ OpenCode H 46% · S 58% · M 79% │  OpenAI S 96%
 ```
 
-Los iconos son de Nerd Fonts y se dibujan con **Symbols Nerd Font**; el texto y
-los valores usan la fuente del panel.
+Cada ventana lleva delante su etiqueta corta: **H** = últimas 5 horas, **S** =
+semanal, **M** = mensual (OpenAI usa la etiqueta según la duración de su
+ventana: H, D, S, M…). Los iconos son de Nerd Fonts y se dibujan con **Symbols
+Nerd Font**; el texto y los valores usan la fuente del panel.
 
 ![Vista previa de token-bar](docs/preview.png)
 
@@ -23,14 +25,15 @@ juntos comprimen las etiquetas.
 
 | Lugar | Dato |
 | --- | --- |
-| Barra | Porcentaje **restante** de la ventana más ajustada de cada proveedor; una fuente sin datos queda en «—» |
-| Color del valor | Normal (≥50%), aviso en amarillo (<50%) y peligro en rojo (<20%) |
+| Barra | Cada ventana con su etiqueta corta y su porcentaje **restante**; una fuente sin datos queda en «—» |
+| Color de cada valor | Normal (≥50%), aviso en amarillo (<50%) y peligro en rojo (<20%), ventana por ventana |
 | Menú (un clic) | Cada ventana con su % restante, estado si no es normal, hora local de reinicio; en OpenAI también créditos, reinicios de cuota y si el límite está alcanzado |
 | Menú, al pie | Hora de la última lectura y «Actualizar ahora» |
 
-El porcentaje de la barra es siempre **lo que queda** (no lo consumido). Con
-varias ventanas se muestra la más ajustada: por ejemplo, si a OpenCode Go le
-queda 75% en las últimas 5 horas y 40% en la semanal, la barra dice `40%`.
+El porcentaje es siempre **lo que queda** (no lo consumido). En la barra,
+OpenCode Go muestra sus tres ventanas —`H` (últimas 5 horas), `S` (semanal) y
+`M` (mensual)— separadas por `·`; OpenAI muestra las ventanas que publique la
+API con la etiqueta que corresponde a su duración (`H`, `D`, `S`, `M`, `2H`…).
 
 ## De dónde salen los datos
 
@@ -54,8 +57,8 @@ cabeceras.
 
 - **OpenCode Go**: la API devuelve `usage.rolling`, `usage.weekly` y
   `usage.monthly` con `percent` consumido, `status` y `resetsAt`. Restante =
-  `100 − percent`, acotado a `0..100`. La barra usa la ventana con menor
-  restante.
+  `100 − percent`, acotado a `0..100`. La barra muestra las tres ventanas:
+  `H` (rolling), `S` (weekly) y `M` (monthly).
 - **OpenAI (Codex)**: `rate_limit.primary_window` y `secondary_window` traen
   `used_percent`, `limit_window_seconds` y `reset_at` (segundos epoch). Restante
   = `100 − used_percent`. El nombre de la ventana sale de su duración: `5 h` →

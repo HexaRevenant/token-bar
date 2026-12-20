@@ -2,8 +2,9 @@
  *  JSON del ayudante y sale como texto o como filas. Se prueba con `gjs -m`,
  *  fuera del shell.
  *
- *  La barra muestra el porcentaje RESTANTE de la ventana más ajustada de cada
- *  proveedor; el menú lista todas las ventanas con su reinicio.
+ *  La barra muestra cada ventana con su porcentaje RESTANTE (OpenCode Go: 5 h,
+ *  semanal y mensual; OpenAI: las ventanas que publique la API); el menú las
+ *  lista con su reinicio.
  *
  *  Iconos: Nerd Fonts, cubiertos por «Symbols Nerd Font». Se verificaron contra
  *  la cobertura de la fuente instalada.
@@ -55,34 +56,63 @@ export function quotaLevel(remaining) {
     return 'danger';
 }
 
-/** El menor porcentaje restante entre las ventanas del proveedor. */
-export function tightestRemaining(source) {
-    const windows = source?.windows;
-    if (!windows || typeof windows !== 'object')
-        return null;
+const OPENCODE_TAGS = {rolling: 'H', weekly: 'S', monthly: 'M'};
+const OPENAI_TAGS = {18000: 'H', 86400: 'D', 604800: 'S', 2592000: 'M'};
 
-    let tightest = null;
-    for (const window of Object.values(windows)) {
-        const remaining = window?.remainingPercent;
-        if (!finite(remaining))
-            continue;
-        tightest = tightest === null ? remaining : Math.min(tightest, remaining);
-    }
-    return tightest;
+function shortDuration(seconds) {
+    if (!finite(seconds) || seconds <= 0)
+        return null;
+    if (OPENAI_TAGS[seconds])
+        return OPENAI_TAGS[seconds];
+    if (seconds % 86400 === 0)
+        return `${seconds / 86400}D`;
+    if (seconds % 3600 === 0)
+        return `${seconds / 3600}H`;
+    return `${Math.round(seconds / 60)}m`;
 }
 
-/** Los grupos de la barra: un grupo por proveedor, siempre los dos, para que
- *  el ancho no cambie. Una fuente sin datos queda en «—». */
+/** Etiqueta corta de una ventana para la barra: H (5 h), S (semanal), M (mensual)... */
+export function windowTag(key, windowKey, window) {
+    if (key === 'opencode')
+        return OPENCODE_TAGS[windowKey] ?? windowKey;
+    return shortDuration(window?.windowSeconds) ?? (windowKey === 'primary' ? 'P' : 'S');
+}
+
+function windowEntries(sourceKey, data) {
+    const order = sourceKey === 'opencode'
+        ? ['rolling', 'weekly', 'monthly']
+        : ['primary', 'secondary'];
+    const entries = [];
+    for (const name of order) {
+        const window = data.windows?.[name];
+        if (window)
+            entries.push([name, window]);
+    }
+    return entries;
+}
+
+/** Los grupos de la barra: un grupo por proveedor, siempre los dos, cada uno
+ *  con sus ventanas visibles ({tag, value, level}). Una fuente sin datos queda
+ *  en un solo «—». */
 export function formatGroups(stats) {
     return SOURCES.map(source => {
         const data = stats?.[source.key];
-        const remaining = data?.available ? tightestRemaining(data) : null;
-        return {
-            icon: source.icon,
-            label: source.label,
-            value: formatPercent(remaining) ?? '—',
-            level: quotaLevel(remaining),
-        };
+        const windows = [];
+        if (data?.available) {
+            for (const [name, window] of windowEntries(source.key, data)) {
+                const value = formatPercent(window.remainingPercent);
+                if (value === null)
+                    continue;
+                windows.push({
+                    tag: windowTag(source.key, name, window),
+                    value,
+                    level: quotaLevel(window.remainingPercent),
+                });
+            }
+        }
+        if (windows.length === 0)
+            windows.push({tag: null, value: '—', level: null});
+        return {icon: source.icon, label: source.label, windows};
     });
 }
 

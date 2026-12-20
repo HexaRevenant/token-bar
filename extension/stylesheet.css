@@ -29,7 +29,21 @@
 }
 
 .token-bar-value {
-    min-width: 4em;
+    min-width: 2.8em;
+}
+
+/* Etiqueta corta de cada ventana (H = 5 horas, S = semanal, M = mensual) y
+ * punto que separa ventanas dentro del mismo proveedor. */
+.token-bar-window-tag {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.65);
+    padding-right: 2px;
+}
+
+.token-bar-dot {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    padding: 0 4px;
 }
 
 /* Nivel de la cuota restante: aviso por debajo del 50%, peligro por debajo

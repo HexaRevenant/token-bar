@@ -94,7 +94,8 @@ export default class TokenBarExtension extends Extension {
 
             this._probeTimer = null;
             const bar = this._indicator._labels
-                .map((label, index) => `${label.text}=${this._indicator._values[index].text}`)
+                .map((label, index) => `${label.text}=${this._indicator._values[index]
+                    .map(value => value.text).join('·')}`)
                 .join(' ');
             printerr(`token-bar-bar ${bar}`);
 

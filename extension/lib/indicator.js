@@ -1,14 +1,14 @@
-/** El botón de la barra: un grupo por proveedor (icono, nombre y porcentaje
- *  restante) y un menú desplegable con todas las ventanas de cuota.
+/** El botón de la barra: un grupo por proveedor (icono, nombre y cada ventana
+ *  con su porcentaje restante) y un menú desplegable con el detalle.
  *
- *  Cada grupo es un St.BoxLayout con tres labels, como en monitor-bar: el icono
- *  va en «Symbols Nerd Font», el texto nombra al proveedor y el valor usa la
- *  fuente del panel. El aire entre ellos y entre grupos lo fija stylesheet.css.
+ *  Cada grupo es un St.BoxLayout: icono en «Symbols Nerd Font», nombre del
+ *  proveedor y, por cada ventana, su etiqueta corta (5h, sem, mes…) y el valor.
+ *  El aire entre labels y entre grupos lo fija stylesheet.css.
  *
- *  La barra muestra el porcentaje restante de la ventana más ajustada; el menú
- *  se arma con `menuSections` a partir del último JSON del ayudante. Mientras
- *  el menú está abierto, cada lectura nueva lo vuelve a dibujar. El valor cambia
- *  de color según el nivel (aviso / peligro).
+ *  La barra se arma con `formatGroups` y el menú con `menuSections`, ambos a
+ *  partir del último JSON del ayudante. Mientras el menú está abierto, cada
+ *  lectura nueva lo vuelve a dibujar. Cada valor cambia de color según su nivel
+ *  (aviso / peligro).
  */
 
 import Clutter from 'gi://Clutter';
@@ -25,6 +25,9 @@ const ICON_CLASS = 'token-bar-icon';
 const LABEL_CLASS = 'token-bar-label';
 const VALUE_CLASS = 'token-bar-value';
 const SEPARATOR_CLASS = 'token-bar-separator';
+const TAG_CLASS = 'token-bar-window-tag';
+const DOT_CLASS = 'token-bar-dot';
+const DOT_TEXT = '·';
 const LEVEL_CLASSES = ['token-bar-level-warn', 'token-bar-level-danger'];
 
 // `GObject.registerClass` es obligatorio: una subclase de `PanelMenu.Button` sin
@@ -38,11 +41,9 @@ class TokenIndicator extends PanelMenu.Button {
         this._box = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._box);
 
-        this._separators = [];
-        this._icons = [];
         this._labels = [];
         this._values = [];
-        this._lastGroups = null;
+        this._signature = null;
         this._stats = null;
         this._refreshHandler = null;
 
@@ -59,20 +60,24 @@ class TokenIndicator extends PanelMenu.Button {
         this._refreshHandler = handler;
     }
 
-    /** Recibe los grupos de `formatGroups` ({icon, label, value}). Si cambió la
-     *  cantidad, rearma los hijos; si no, solo reescribe lo que cambió. */
+    /** Recibe los grupos de `formatGroups`: {icon, label, windows:[{tag,value,
+     *  level}]}. Si cambia la forma (grupos, ventanas o etiquetas), rearma los
+     *  hijos; si no, solo reescribe valores y niveles. */
     setGroups(groups) {
         const list = (groups ?? []).filter(group =>
             group && typeof group.icon === 'string' && group.icon !== '' &&
             typeof group.label === 'string' && group.label !== '' &&
-            typeof group.value === 'string' && group.value !== '');
+            Array.isArray(group.windows) && group.windows.length > 0 &&
+            group.windows.every(window =>
+                window && typeof window.value === 'string' && window.value !== ''));
         if (!this._box)
             return;
 
-        this._lastGroups = list;
-
-        if (this._icons.length !== list.length)
-            this._rebuild(list);
+        const signature = list
+            .map(group => `${group.label}:${group.windows.map(window => window.tag ?? '').join(',')}`)
+            .join('|');
+        if (signature !== this._signature)
+            this._rebuild(list, signature);
         else
             this._write(list);
     }
@@ -86,17 +91,15 @@ class TokenIndicator extends PanelMenu.Button {
 
     _write(list) {
         list.forEach((group, index) => {
-            const icon = this._icons[index];
-            const label = this._labels[index];
-            const value = this._values[index];
-            if (icon && icon.text !== group.icon)
-                icon.text = group.icon;
-            if (label && label.text !== group.label)
-                label.text = group.label;
-            if (value && value.text !== group.value)
-                value.text = group.value;
-            if (value)
-                this._applyLevel(value, group.level);
+            const values = this._values[index] ?? [];
+            group.windows.forEach((window, position) => {
+                const label = values[position];
+                if (!label)
+                    return;
+                if (label.text !== window.value)
+                    label.text = window.value;
+                this._applyLevel(label, window.level);
+            });
         });
     }
 
@@ -109,54 +112,67 @@ class TokenIndicator extends PanelMenu.Button {
             label.add_style_class_name('token-bar-level-danger');
     }
 
-    _rebuild(list) {
+    _rebuild(list, signature) {
         for (const child of this._box.get_children())
             child.destroy();
 
-        this._separators = [];
-        this._icons = [];
+        this._signature = signature;
         this._labels = [];
         this._values = [];
 
         for (let index = 0; index < list.length; index++) {
             if (index > 0) {
-                const separator = new St.Label({
+                this._box.add_child(new St.Label({
                     text: SEPARATOR,
                     style_class: SEPARATOR_CLASS,
                     y_align: Clutter.ActorAlign.CENTER,
-                });
-                this._box.add_child(separator);
-                this._separators.push(separator);
+                }));
             }
 
             const group = new St.BoxLayout({
                 style_class: GROUP_CLASS,
                 y_align: Clutter.ActorAlign.CENTER,
             });
-            const icon = new St.Label({
+            group.add_child(new St.Label({
                 text: list[index].icon,
                 style_class: ICON_CLASS,
                 y_align: Clutter.ActorAlign.CENTER,
-            });
+            }));
             const label = new St.Label({
                 text: list[index].label,
                 style_class: LABEL_CLASS,
                 y_align: Clutter.ActorAlign.CENTER,
             });
-            const value = new St.Label({
-                text: list[index].value,
-                style_class: VALUE_CLASS,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            this._applyLevel(value, list[index].level);
-            group.add_child(icon);
             group.add_child(label);
-            group.add_child(value);
-            this._box.add_child(group);
-
-            this._icons.push(icon);
             this._labels.push(label);
-            this._values.push(value);
+
+            const values = [];
+            list[index].windows.forEach((window, position) => {
+                if (position > 0) {
+                    group.add_child(new St.Label({
+                        text: DOT_TEXT,
+                        style_class: DOT_CLASS,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    }));
+                }
+                if (window.tag) {
+                    group.add_child(new St.Label({
+                        text: window.tag,
+                        style_class: TAG_CLASS,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    }));
+                }
+                const value = new St.Label({
+                    text: window.value,
+                    style_class: VALUE_CLASS,
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+                this._applyLevel(value, window.level);
+                group.add_child(value);
+                values.push(value);
+            });
+            this._values.push(values);
+            this._box.add_child(group);
         }
     }
 
@@ -228,11 +244,9 @@ class TokenIndicator extends PanelMenu.Button {
 
     destroy() {
         this._box = null;
-        this._lastGroups = null;
+        this._signature = null;
         this._stats = null;
         this._refreshHandler = null;
-        this._separators = [];
-        this._icons = [];
         this._labels = [];
         this._values = [];
         super.destroy();

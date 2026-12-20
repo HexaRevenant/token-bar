@@ -85,34 +85,54 @@ const STATS = {
     },
 };
 
-// --- Ventana más ajustada y barra -------------------------------------------
+// --- Barra con ventanas ------------------------------------------------------
 
-equal('la ventana más ajustada de OpenCode es la semanal', format.tightestRemaining(STATS.opencode), 40);
-equal('la ventana más ajustada de OpenAI es la primaria', format.tightestRemaining(STATS.openai), 96);
-equal('sin ventanas no hay mínimo', format.tightestRemaining({windows: null}), null);
-equal('las ventanas nulas se ignoran',
-    format.tightestRemaining({windows: {primary: null, secondary: {remainingPercent: 55}}}), 55);
+function withValues(list) {
+    return list.map(group => [
+        group.label,
+        group.windows.map(window => [window.tag, window.value, window.level]),
+    ]);
+}
 
 const groups = format.formatGroups(STATS);
-jsonEqual('la barra muestra el porcentaje restante más ajustado de cada proveedor',
-    groups.map(group => [group.label, group.value, group.level]),
-    [['OpenCode', '40%', 'warn'], ['OpenAI', '96%', 'ok']]);
+jsonEqual('la barra muestra cada ventana con su % restante y su nivel',
+    withValues(groups),
+    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'warn'], ['M', '90%', 'ok']]],
+        ['OpenAI', [['S', '96%', 'ok']]]]);
 check('cada grupo trae un icono', groups.every(group =>
     typeof group.icon === 'string' && group.icon !== ''));
 check('los iconos son distintos', groups[0].icon !== groups[1].icon);
+
+const secondWindow = format.formatGroups({
+    ...STATS,
+    openai: {...STATS.openai, windows: {
+        primary: {remainingPercent: 55, windowSeconds: 604800},
+        secondary: {remainingPercent: 10, windowSeconds: 18000},
+    }},
+});
+jsonEqual('OpenAI muestra todas sus ventanas presentes',
+    withValues(secondWindow)[1],
+    ['OpenAI', [['S', '55%', 'ok'], ['H', '10%', 'danger']]]);
 
 const partial = format.formatGroups({
     ...STATS,
     openai: {available: false, error: 'no existe', windows: null},
 });
 jsonEqual('un proveedor caído queda en «—» sin ocultar el otro',
-    partial.map(group => [group.label, group.value, group.level]),
-    [['OpenCode', '40%', 'warn'], ['OpenAI', '—', null]]);
+    withValues(partial),
+    [['OpenCode', [['H', '75%', 'ok'], ['S', '40%', 'warn'], ['M', '90%', 'ok']]],
+        ['OpenAI', [[null, '—', null]]]]);
 
 const none = format.formatGroups(null);
 jsonEqual('sin lectura todavía hay dos columnas en «—»',
-    none.map(group => [group.label, group.value]),
-    [['OpenCode', '—'], ['OpenAI', '—']]);
+    withValues(none),
+    [['OpenCode', [[null, '—', null]]], ['OpenAI', [[null, '—', null]]]]);
+
+jsonEqual('las ventanas sin porcentaje no se dibujan',
+    withValues(format.formatGroups({opencode: {available: true, windows: {
+        rolling: {remainingPercent: null}, weekly: {remainingPercent: 55}, monthly: null,
+    }}}))[0],
+    ['OpenCode', [['S', '55%', 'ok']]]);
 
 // --- Nombres de ventana ------------------------------------------------------
 
@@ -129,6 +149,19 @@ equal('OpenAI: minutos', format.windowLabel('openai', 'secondary', {windowSecond
 equal('OpenAI: dos días', format.windowLabel('openai', 'secondary', {windowSeconds: 172800}), '2 días');
 equal('OpenAI: sin duración, principal', format.windowLabel('openai', 'primary', {}), 'Principal');
 equal('OpenAI: sin duración, secundaria', format.windowLabel('openai', 'secondary', {}), 'Secundaria');
+
+// --- Etiquetas cortas de la barra -------------------------------------------
+
+equal('etiqueta OpenCode: H', format.windowTag('opencode', 'rolling', {}), 'H');
+equal('etiqueta OpenCode: S', format.windowTag('opencode', 'weekly', {}), 'S');
+equal('etiqueta OpenCode: M', format.windowTag('opencode', 'monthly', {}), 'M');
+equal('etiqueta OpenAI: 5 h', format.windowTag('openai', 'primary', {windowSeconds: 18000}), 'H');
+equal('etiqueta OpenAI: semanal', format.windowTag('openai', 'primary', {windowSeconds: 604800}), 'S');
+equal('etiqueta OpenAI: diaria', format.windowTag('openai', 'primary', {windowSeconds: 86400}), 'D');
+equal('etiqueta OpenAI: mensual', format.windowTag('openai', 'primary', {windowSeconds: 2592000}), 'M');
+equal('etiqueta OpenAI: dos horas', format.windowTag('openai', 'secondary', {windowSeconds: 7200}), '2H');
+equal('etiqueta OpenAI: minutos', format.windowTag('openai', 'secondary', {windowSeconds: 5400}), '90m');
+equal('etiqueta OpenAI: sin duración', format.windowTag('openai', 'primary', {}), 'P');
 
 // --- Horas -------------------------------------------------------------------
 
