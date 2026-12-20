@@ -10,6 +10,16 @@ de GNOME, con el detalle en el menú:
 Los iconos son de Nerd Fonts y se dibujan con **Symbols Nerd Font**; el texto y
 los valores usan la fuente del panel.
 
+![Vista previa de token-bar](docs/preview.png)
+
+La barra de arriba es una captura real de la extensión en GNOME Shell 51 (shell
+headless, 1920 px); el menú es una recreación con los mismos datos. Los números
+corresponden al uso real del equipo el 17 de diciembre de 2026.
+
+El indicador va en la **caja derecha** del panel, junto al reloj y antes de los
+iconos del sistema: la caja izquierda ya la ocupa monitor-bar y en 1920 px ambos
+juntos comprimen las etiquetas.
+
 ## Qué muestra
 
 | Lugar | Dato |
@@ -111,6 +121,9 @@ test/
   format.test.js         formato y menú (gjs -m)
   stylesheet.test.js     sintaxis del CSS y clases usadas (gjs -m)
   carga.sh               carga real en un gnome-shell --headless aparte
+docs/
+  preview.png            vista previa: barra real + menú
+  preview-bar.png        captura de la barra (1920 x 32)
 ```
 
 ## Tests

@@ -26,8 +26,10 @@ export default class TokenBarExtension extends Extension {
 
         this._indicator = new TokenIndicator();
         this._indicator.connectRefresh(() => this._refresh());
-        // Caja izquierda, junto a monitor-bar.
-        Main.panel.addToStatusArea(this.uuid, this._indicator, 2, 'left');
+        // Caja derecha, a la izquierda del reloj y de los iconos del sistema:
+        // la caja izquierda ya la ocupa monitor-bar y en 1920 px ambos juntos
+        // comprimen las etiquetas.
+        Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
         this._indicator.setGroups(formatGroups(null));
 
         this._refresh();
