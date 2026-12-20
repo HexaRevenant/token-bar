@@ -118,6 +118,15 @@ class OpenCodeCollectTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.auth = self.root / 'auth.json'
         self.db = self.root / 'opencode.db'
+        self.credentials = self.root / 'credentials.json'
+        env = mock.patch.dict(os.environ, {
+            'TOKEN_BAR_CREDENTIALS': str(self.credentials),
+            'TOKEN_BAR_OPENCODE_GO_KEY': '',
+            'TOKEN_BAR_OPENAI_ACCESS_TOKEN': '',
+            'TOKEN_BAR_OPENAI_ACCOUNT_ID': '',
+        })
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_prefers_api_key_from_auth_json_and_calls_usage_endpoint(self):
         write_json(self.auth, {'opencode-go': {'type': 'api', 'key': 'k-auth'}})
@@ -209,6 +218,15 @@ class OpenAICollectTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.auth = self.root / 'auth.json'
         self.codex_home = self.root / 'codex'
+        self.credentials = self.root / 'credentials.json'
+        env = mock.patch.dict(os.environ, {
+            'TOKEN_BAR_CREDENTIALS': str(self.credentials),
+            'TOKEN_BAR_OPENCODE_GO_KEY': '',
+            'TOKEN_BAR_OPENAI_ACCESS_TOKEN': '',
+            'TOKEN_BAR_OPENAI_ACCOUNT_ID': '',
+        })
+        env.start()
+        self.addCleanup(env.stop)
 
     def test_reads_oauth_entry_from_opencode_auth_and_sends_account_header(self):
         write_json(self.auth, {'openai': {
@@ -258,10 +276,246 @@ class OpenAICollectTests(unittest.TestCase):
         self.assertNotIn('super-secret-token', json.dumps(data))
 
 
+class ManualCredentialsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.auth = self.root / 'auth.json'
+        self.db = self.root / 'opencode.db'
+        self.codex_home = self.root / 'codex'
+        self.config = self.root / 'credentials.json'
+        env = mock.patch.dict(os.environ, {
+            'TOKEN_BAR_CREDENTIALS': '',
+            'TOKEN_BAR_OPENCODE_GO_KEY': '',
+            'TOKEN_BAR_OPENAI_ACCESS_TOKEN': '',
+            'TOKEN_BAR_OPENAI_ACCOUNT_ID': '',
+        })
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_manual_opencode_key_precedes_auth_and_db(self):
+        write_json(self.config, {'opencodeGoKey': 'k-config'})
+        write_json(self.auth, {'opencode-go': {'type': 'api', 'key': 'k-auth'}})
+        make_opencode_db(self.db, json.dumps({'type': 'key', 'key': 'k-db'}))
+        calls = []
+
+        data = quota_stats.collect_opencode(
+            NOW_MS, self.auth, self.db, fake_fetch(OPENCODE_PAYLOAD, calls),
+            config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer k-config')
+
+    def test_empty_manual_opencode_key_falls_back_to_auth(self):
+        write_json(self.config, {'opencodeGoKey': ''})
+        write_json(self.auth, {'opencode-go': {'type': 'api', 'key': 'k-auth'}})
+        calls = []
+
+        data = quota_stats.collect_opencode(
+            NOW_MS, self.auth, self.db, fake_fetch(OPENCODE_PAYLOAD, calls),
+            config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer k-auth')
+
+    def test_env_opencode_key_overrides_config(self):
+        write_json(self.config, {'opencodeGoKey': 'k-config'})
+        calls = []
+
+        with mock.patch.dict(os.environ, {'TOKEN_BAR_OPENCODE_GO_KEY': 'k-env'}):
+            data = quota_stats.collect_opencode(
+                NOW_MS, self.auth, self.db, fake_fetch(OPENCODE_PAYLOAD, calls),
+                config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer k-env')
+
+    def test_manual_openai_credentials_work_without_tool_auth(self):
+        write_json(self.config, {
+            'openaiAccessToken': 'oa-config', 'openaiAccountId': 'acct-config'})
+        calls = []
+
+        data = quota_stats.collect_openai(
+            NOW_MS, self.auth, self.codex_home, fake_fetch(OPENAI_PAYLOAD, calls),
+            config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][0], 'https://chatgpt.com/backend-api/wham/usage')
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer oa-config')
+        self.assertEqual(calls[0][1]['ChatGPT-Account-Id'], 'acct-config')
+
+    def test_manual_openai_token_without_account_id_omits_header(self):
+        write_json(self.config, {'openaiAccessToken': 'oa-config'})
+        calls = []
+
+        data = quota_stats.collect_openai(
+            NOW_MS, self.auth, self.codex_home, fake_fetch(OPENAI_PAYLOAD, calls),
+            config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer oa-config')
+        self.assertNotIn('ChatGPT-Account-Id', calls[0][1])
+
+    def test_empty_manual_openai_token_falls_back_to_opencode_auth(self):
+        write_json(self.config, {'openaiAccessToken': ''})
+        write_json(self.auth, {'openai': {
+            'type': 'oauth', 'access': 'oa-auth', 'accountId': 'acct-auth'}})
+        calls = []
+
+        data = quota_stats.collect_openai(
+            NOW_MS, self.auth, self.codex_home, fake_fetch(OPENAI_PAYLOAD, calls),
+            config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer oa-auth')
+        self.assertEqual(calls[0][1]['ChatGPT-Account-Id'], 'acct-auth')
+
+    def test_env_openai_credentials_override_config(self):
+        write_json(self.config, {
+            'openaiAccessToken': 'oa-config', 'openaiAccountId': 'acct-config'})
+        calls = []
+
+        with mock.patch.dict(os.environ, {
+            'TOKEN_BAR_OPENAI_ACCESS_TOKEN': 'oa-env',
+            'TOKEN_BAR_OPENAI_ACCOUNT_ID': 'acct-env',
+        }):
+            data = quota_stats.collect_openai(
+                NOW_MS, self.auth, self.codex_home, fake_fetch(OPENAI_PAYLOAD, calls),
+                config_path=self.config)
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][0], 'https://chatgpt.com/backend-api/wham/usage')
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer oa-env')
+        self.assertEqual(calls[0][1]['ChatGPT-Account-Id'], 'acct-env')
+
+    def test_token_bar_credentials_env_selects_config(self):
+        custom = self.root / 'custom-credentials.json'
+        write_json(custom, {'opencodeGoKey': 'k-env-path'})
+        calls = []
+
+        with mock.patch.dict(os.environ, {'TOKEN_BAR_CREDENTIALS': str(custom)}):
+            data = quota_stats.collect_opencode(
+                NOW_MS, self.auth, self.db, fake_fetch(OPENCODE_PAYLOAD, calls))
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer k-env-path')
+
+    def test_config_path_defaults_to_xdg_config_home(self):
+        xdg = self.root / 'xdg'
+        write_json(xdg / 'token-bar' / 'credentials.json', {
+            'openaiAccessToken': 'oa-xdg'})
+        calls = []
+
+        with mock.patch.dict(os.environ, {
+            'TOKEN_BAR_CREDENTIALS': '',
+            'XDG_CONFIG_HOME': str(xdg),
+        }):
+            data = quota_stats.collect_openai(
+                NOW_MS, self.auth, self.codex_home, fake_fetch(OPENAI_PAYLOAD, calls))
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer oa-xdg')
+
+    def test_config_path_defaults_to_home_config(self):
+        home = self.root / 'home'
+        write_json(home / '.config' / 'token-bar' / 'credentials.json', {
+            'opencodeGoKey': 'k-home'})
+        calls = []
+
+        with mock.patch.dict(os.environ, {
+            'TOKEN_BAR_CREDENTIALS': '',
+            'XDG_CONFIG_HOME': '',
+            'HOME': str(home),
+        }):
+            data = quota_stats.collect_opencode(
+                NOW_MS, self.auth, self.db, fake_fetch(OPENCODE_PAYLOAD, calls))
+
+        self.assertTrue(data['available'], data.get('error'))
+        self.assertEqual(calls[0][1]['Authorization'], 'Bearer k-home')
+
+    def test_missing_or_corrupt_credentials_config_is_ignored(self):
+        write_json(self.auth, {'opencode-go': {'type': 'api', 'key': 'k-auth'}})
+        write_json(self.codex_home / 'auth.json', {'tokens': {
+            'access_token': 'cx-access', 'account_id': 'acct-cx'}})
+        corrupt = self.root / 'corrupt.json'
+        corrupt.write_text('{not json', encoding='utf-8')
+        not_object = self.root / 'list.json'
+        write_json(not_object, ['not', 'an', 'object'])
+
+        for path in (self.root / 'missing.json', corrupt, not_object):
+            with self.subTest(config=path.name):
+                opencode_calls = []
+                opencode = quota_stats.collect_opencode(
+                    NOW_MS, self.auth, self.db,
+                    fake_fetch(OPENCODE_PAYLOAD, opencode_calls), config_path=path)
+                self.assertTrue(opencode['available'], opencode.get('error'))
+                self.assertEqual(
+                    opencode_calls[0][1]['Authorization'], 'Bearer k-auth')
+
+                openai_calls = []
+                openai = quota_stats.collect_openai(
+                    NOW_MS, self.auth, self.codex_home,
+                    fake_fetch(OPENAI_PAYLOAD, openai_calls), config_path=path)
+                self.assertTrue(openai['available'], openai.get('error'))
+                self.assertEqual(
+                    openai_calls[0][1]['Authorization'], 'Bearer cx-access')
+
+    def test_manual_credential_values_never_appear_in_errors(self):
+        write_json(self.config, {
+            'opencodeGoKey': 'secret-opencode-config',
+            'openaiAccessToken': 'secret-openai-config',
+            'openaiAccountId': 'secret-account-config',
+        })
+        opencode = quota_stats.collect_opencode(
+            NOW_MS, self.auth, self.db,
+            fake_fetch(quota_stats.QuotaError('HTTP 401')),
+            config_path=self.config)
+        openai = quota_stats.collect_openai(
+            NOW_MS, self.auth, self.codex_home,
+            fake_fetch(quota_stats.QuotaError('HTTP 429')),
+            config_path=self.config)
+
+        with mock.patch.dict(os.environ, {
+            'TOKEN_BAR_OPENCODE_GO_KEY': 'secret-opencode-env',
+            'TOKEN_BAR_OPENAI_ACCESS_TOKEN': 'secret-openai-env',
+            'TOKEN_BAR_OPENAI_ACCOUNT_ID': 'secret-account-env',
+        }):
+            opencode_env = quota_stats.collect_opencode(
+                NOW_MS, self.auth, self.db,
+                fake_fetch(quota_stats.QuotaError('HTTP 401')),
+                config_path=self.config)
+            openai_env = quota_stats.collect_openai(
+                NOW_MS, self.auth, self.codex_home,
+                fake_fetch(quota_stats.QuotaError('HTTP 429')),
+                config_path=self.config)
+
+        self.assertIn('401', opencode['error'])
+        self.assertIn('429', openai['error'])
+        self.assertIn('401', opencode_env['error'])
+        self.assertIn('429', openai_env['error'])
+        rendered = json.dumps({
+            'config': [opencode, openai],
+            'env': [opencode_env, openai_env],
+        })
+        for secret in (
+            'secret-opencode-config', 'secret-openai-config', 'secret-account-config',
+            'secret-opencode-env', 'secret-openai-env', 'secret-account-env',
+        ):
+            self.assertNotIn(secret, rendered)
+
+
 class CollectAndHttpTests(unittest.TestCase):
     def test_collect_shape_uses_env_dirs(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = {'XDG_DATA_HOME': tmp, 'CODEX_HOME': str(Path(tmp) / 'codex')}
+            env = {
+                'XDG_DATA_HOME': tmp,
+                'CODEX_HOME': str(Path(tmp) / 'codex'),
+                'TOKEN_BAR_CREDENTIALS': str(Path(tmp) / 'credentials.json'),
+                'TOKEN_BAR_OPENCODE_GO_KEY': '',
+                'TOKEN_BAR_OPENAI_ACCESS_TOKEN': '',
+                'TOKEN_BAR_OPENAI_ACCOUNT_ID': '',
+            }
             with mock.patch.dict(os.environ, env):
                 data = quota_stats.collect(NOW_MS)
 

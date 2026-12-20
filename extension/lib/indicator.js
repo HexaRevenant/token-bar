@@ -52,6 +52,7 @@ class TokenIndicator extends PanelMenu.Button {
         this._signature = null;
         this._stats = null;
         this._refreshHandler = null;
+        this._prefsHandler = null;
 
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (!open)
@@ -64,6 +65,11 @@ class TokenIndicator extends PanelMenu.Button {
     /** El dueño de la extensión registra aquí qué hacer al pedir un refresco. */
     connectRefresh(handler) {
         this._refreshHandler = handler;
+    }
+
+    /** El dueño de la extensión registra aquí qué hacer al abrir las preferencias. */
+    connectPrefs(handler) {
+        this._prefsHandler = handler;
     }
 
     /** Recibe los grupos de `formatGroups`: {icon, label, windows:[{tag,value,
@@ -225,6 +231,10 @@ class TokenIndicator extends PanelMenu.Button {
         const refresh = new PopupMenu.PopupMenuItem('Actualizar ahora');
         refresh.connect('activate', () => this._refreshHandler?.());
         this.menu.addMenuItem(refresh);
+
+        const prefs = new PopupMenu.PopupMenuItem('Configurar credenciales…');
+        prefs.connect('activate', () => this._prefsHandler?.());
+        this.menu.addMenuItem(prefs);
     }
 
     _addRow(row) {
@@ -259,6 +269,7 @@ class TokenIndicator extends PanelMenu.Button {
         this._signature = null;
         this._stats = null;
         this._refreshHandler = null;
+        this._prefsHandler = null;
         this._labels = [];
         this._values = [];
         super.destroy();

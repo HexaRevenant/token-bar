@@ -27,6 +27,7 @@ export default class TokenBarExtension extends Extension {
 
         this._indicator = new TokenIndicator(GLib.build_filenamev([this.path, 'icons']));
         this._indicator.connectRefresh(() => this._refresh());
+        this._indicator.connectPrefs(() => this._openPrefs());
         // Caja derecha, a la izquierda del reloj y de los iconos del sistema:
         // la caja izquierda ya la ocupa monitor-bar y en 1920 px ambos juntos
         // comprimen las etiquetas.
@@ -74,6 +75,17 @@ export default class TokenBarExtension extends Extension {
 
     _scriptPath() {
         return GLib.build_filenamev([this.path, 'helper', 'quota_stats.py']);
+    }
+
+    _openPrefs() {
+        try {
+            Gio.Subprocess.new(
+                ['gnome-extensions', 'prefs', this.uuid],
+                Gio.SubprocessFlags.NONE);
+        } catch (e) {
+            logError(e, 'token-bar: no pude abrir las preferencias');
+            Main.notify('Token Bar', 'No pude abrir las preferencias');
+        }
     }
 
     /** Hook de prueba para `test/carga.sh`: con TOKEN_BAR_TEST_MENU=1 dibuja el

@@ -50,9 +50,38 @@ lectura nueva. El ayudante usa solo la biblioteca estándar de Python.
 
 Las credenciales se leen dentro del proceso del ayudante únicamente para armar
 la cabecera `Authorization` (y `ChatGPT-Account-Id` en OpenAI) hacia el endpoint
-oficial; **nunca se imprimen, guardan ni aparecen en errores o en el JSON**. Los
-errores de la API se reducen a `HTTP <código>` o mensajes fijos, sin cuerpo ni
-cabeceras.
+oficial; **nunca se imprimen ni aparecen en errores o en el JSON**. Las
+credenciales manuales solo se guardan en `credentials.json` con permisos `0600`.
+Los errores de la API se reducen a `HTTP <código>` o mensajes fijos, sin cuerpo
+ni cabeceras.
+
+### Credenciales
+
+El ayudante busca cada credencial en este orden:
+
+1. Variables de entorno: `TOKEN_BAR_OPENCODE_GO_KEY`, `TOKEN_BAR_OPENAI_ACCESS_TOKEN` y `TOKEN_BAR_OPENAI_ACCOUNT_ID`.
+2. Credenciales manuales en `~/.config/token-bar/credentials.json` (permisos `0600`; ruta configurable con `TOKEN_BAR_CREDENTIALS`). Es un objeto JSON con los campos opcionales `opencodeGoKey`, `openaiAccessToken` y `openaiAccountId`; un campo vacío o ausente se ignora.
+3. Credenciales guardadas por opencode o Codex (la tabla anterior).
+
+Así la extensión ya no depende de tener opencode o Codex instalados: basta con
+pegar un token o iniciar sesión desde sus preferencias.
+
+### Configurar desde la extensión
+
+En el menú de la barra, elige «Configurar credenciales…» (o ejecuta
+`gnome-extensions prefs token-bar@hexarevenant.github.io`). En la ventana de
+preferencias puedes:
+
+- Pegar la clave de OpenCode Go.
+- Pegar un token de acceso de OpenAI y, si hace falta, su ID de cuenta.
+- Pulsar «Iniciar sesión en OpenAI (ChatGPT)…» para ejecutar `codex login`: abre
+  la página de OpenAI en el navegador y guarda la sesión (requiere el CLI
+  `codex` instalado).
+- Pulsar «Abrir opencode.ai/go» para obtener la clave de OpenCode Go.
+- Guardar los cambios o borrar las credenciales manuales.
+
+Tras guardar o completar el inicio de sesión, pulsa «Actualizar ahora» en el
+menú de la barra para consultar la cuota con las credenciales nuevas.
 
 ### Cómo se calcula la cuota restante
 
@@ -74,8 +103,9 @@ cabeceras.
 - Si la API rechaza la credencial (por ejemplo HTTP 401), no hay credencial o
   la respuesta no trae ventanas, ese proveedor queda en «—» en la barra y el
   menú muestra el motivo; el otro sigue funcionando.
-- La extensión no renueva tokens OAuth: si un acceso vence o se revoca, el
-  proveedor queda en «—» hasta que opencode o Codex renueven su sesión.
+- La extensión no renueva tokens OAuth por sí sola: si un acceso vence o se
+  revoca, el proveedor queda en «—» hasta que se actualice la credencial (un
+  token manual nuevo o una sesión renovada de opencode o Codex).
 - Los porcentajes se redondean al entero más cercano para mostrar.
 
 ## Por qué una extensión
@@ -116,6 +146,7 @@ si las APIs responden y qué ventanas devuelven.
 extension/
   metadata.json            uuid, nombre y versiones de GNOME (45 a 51)
   extension.js             activa el indicador, el temporizador y el ayudante
+  prefs.js                 preferencias: credenciales manuales y login con Codex
   stylesheet.css           barra, niveles de color y menú
   helper/quota_stats.py    credenciales + APIs de uso -> JSON de cuota
   lib/format.js            formato de porcentajes, ventanas, reinicios y menú

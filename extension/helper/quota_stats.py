@@ -61,6 +61,15 @@ def _default_opencode_paths():
     return base / 'auth.json', base / 'opencode.db'
 
 
+def _default_credentials_path():
+    override = os.environ.get('TOKEN_BAR_CREDENTIALS')
+    if override:
+        return Path(override)
+    base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(
+        os.path.expanduser('~'), '.config')
+    return Path(base) / 'token-bar' / 'credentials.json'
+
+
 def _default_codex_home():
     base = os.environ.get('CODEX_HOME') or os.path.join(
         os.path.expanduser('~'), '.codex')
@@ -96,7 +105,25 @@ def _valid_iso(value):
 # Se leen solo para armar la cabecera Authorization hacia el endpoint oficial.
 # Ningún valor sale en errores, JSON ni logs.
 
-def _opencode_go_key(auth_path, db_path):
+def _credentials_config(config_path):
+    path = Path(config_path) if config_path is not None else _default_credentials_path()
+    return _read_json_file(path) or {}
+
+
+def _non_empty_string(container, key):
+    value = container.get(key) if isinstance(container, dict) else None
+    return value if isinstance(value, str) and value else None
+
+
+def _opencode_go_key(auth_path, db_path, config_path=None):
+    env_key = os.environ.get('TOKEN_BAR_OPENCODE_GO_KEY')
+    if env_key:
+        return env_key
+
+    config_key = _non_empty_string(_credentials_config(config_path), 'opencodeGoKey')
+    if config_key:
+        return config_key
+
     auth = _read_json_file(auth_path) or {}
     entry = auth.get('opencode-go')
     if isinstance(entry, dict) and entry.get('type') in ('api', 'key'):
@@ -130,7 +157,17 @@ def _opencode_go_key(auth_path, db_path):
     return value or None
 
 
-def _openai_credential(auth_path, codex_home):
+def _openai_credential(auth_path, codex_home, config_path=None):
+    env_access = os.environ.get('TOKEN_BAR_OPENAI_ACCESS_TOKEN')
+    if env_access:
+        env_account = os.environ.get('TOKEN_BAR_OPENAI_ACCOUNT_ID')
+        return env_access, env_account if env_account else None
+
+    config = _credentials_config(config_path)
+    config_access = _non_empty_string(config, 'openaiAccessToken')
+    if config_access:
+        return config_access, _non_empty_string(config, 'openaiAccountId')
+
     auth = _read_json_file(auth_path) or {}
     entry = auth.get('openai')
     if isinstance(entry, dict) and entry.get('type') == 'oauth':
@@ -233,12 +270,13 @@ def parse_openai_quota(payload):
 
 # --- Recolección ------------------------------------------------------------
 
-def collect_opencode(now_ms=None, auth_path=None, db_path=None, fetch=None):
+def collect_opencode(now_ms=None, auth_path=None, db_path=None, fetch=None,
+                     config_path=None):
     default_auth, default_db = _default_opencode_paths()
     auth_path = Path(auth_path) if auth_path is not None else default_auth
     db_path = Path(db_path) if db_path is not None else default_db
 
-    key = _opencode_go_key(auth_path, db_path)
+    key = _opencode_go_key(auth_path, db_path, config_path)
     if not key:
         return _empty_opencode('no encontré la credencial de OpenCode Go')
 
@@ -259,12 +297,13 @@ def collect_opencode(now_ms=None, auth_path=None, db_path=None, fetch=None):
     return {'available': True, 'error': None, 'windows': windows}
 
 
-def collect_openai(now_ms=None, auth_path=None, codex_home=None, fetch=None):
+def collect_openai(now_ms=None, auth_path=None, codex_home=None, fetch=None,
+                   config_path=None):
     default_auth, _ = _default_opencode_paths()
     auth_path = Path(auth_path) if auth_path is not None else default_auth
     codex_home = Path(codex_home) if codex_home is not None else _default_codex_home()
 
-    credential = _openai_credential(auth_path, codex_home)
+    credential = _openai_credential(auth_path, codex_home, config_path)
     if not credential:
         return _empty_openai('no encontré la credencial de OpenAI (Codex)')
     access, account = credential
