@@ -1,6 +1,9 @@
-/** Formato de los tokens para la barra y el menú. Sin IO: todo entra como el
+/** Formato de la cuota para la barra y el menú. Sin IO: todo entra como el
  *  JSON del ayudante y sale como texto o como filas. Se prueba con `gjs -m`,
  *  fuera del shell.
+ *
+ *  La barra muestra el porcentaje RESTANTE de la ventana más ajustada de cada
+ *  proveedor; el menú lista todas las ventanas con su reinicio.
  *
  *  Iconos: Nerd Fonts, cubiertos por «Symbols Nerd Font». Se verificaron contra
  *  la cobertura de la fuente instalada.
@@ -15,143 +18,193 @@ export const ICONS = {
  *  cuenta; en texto plano queda este carácter. */
 export const SEPARATOR = '\u2502';
 
-/** Las dos fuentes, en el orden en que aparecen en la barra y en el menú. */
+/** Los dos proveedores, en el orden en que aparecen en la barra y en el menú. */
 export const SOURCES = [
-    {key: 'opencode', label: 'OpenCode', icon: ICONS.opencode},
-    {key: 'openai', label: 'OpenAI', icon: ICONS.openai},
+    {key: 'opencode', label: 'OpenCode', title: 'OpenCode Go', icon: ICONS.opencode},
+    {key: 'openai', label: 'OpenAI', title: 'OpenAI · Codex', icon: ICONS.openai},
 ];
 
-const UNITS = ['', 'K', 'M', 'B'];
+const OPENCODE_LABELS = {
+    rolling: 'Últimas 5 horas',
+    weekly: 'Semanal',
+    monthly: 'Mensual',
+};
 
-/** Número de tokens en forma compacta: 999, 1K, 12.3K, 184K, 1.2M. */
-export function formatTokens(value) {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
-        return null;
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun',
+    'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-    let index = 0;
-    let scaled = value;
-    while (index < UNITS.length - 1 && Math.round(scaled) >= 1000) {
-        scaled /= 1000;
-        index++;
-    }
-
-    if (index === 0)
-        return String(Math.round(value));
-
-    const text = scaled < 100 ? scaled.toFixed(1).replace(/\.0$/, '') : String(Math.round(scaled));
-    return `${text}${UNITS[index]}`;
+function finite(value) {
+    return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Coste en dólares, o null si no hay nada que mostrar. */
-export function formatCost(value) {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+/** Porcentaje entero: 75 -> «75%». Null si no es un número válido. */
+export function formatPercent(value) {
+    if (!finite(value))
         return null;
-    if (value < 0.01)
-        return 'US$ <0.01';
-    return `US$ ${value.toFixed(2)}`;
+    return `${Math.round(value)}%`;
+}
+
+/** Nivel de aviso según el porcentaje restante. */
+export function quotaLevel(remaining) {
+    if (!finite(remaining))
+        return null;
+    if (remaining >= 50)
+        return 'ok';
+    if (remaining >= 20)
+        return 'warn';
+    return 'danger';
+}
+
+/** El menor porcentaje restante entre las ventanas del proveedor. */
+export function tightestRemaining(source) {
+    const windows = source?.windows;
+    if (!windows || typeof windows !== 'object')
+        return null;
+
+    let tightest = null;
+    for (const window of Object.values(windows)) {
+        const remaining = window?.remainingPercent;
+        if (!finite(remaining))
+            continue;
+        tightest = tightest === null ? remaining : Math.min(tightest, remaining);
+    }
+    return tightest;
+}
+
+/** Los grupos de la barra: un grupo por proveedor, siempre los dos, para que
+ *  el ancho no cambie. Una fuente sin datos queda en «—». */
+export function formatGroups(stats) {
+    return SOURCES.map(source => {
+        const data = stats?.[source.key];
+        const remaining = data?.available ? tightestRemaining(data) : null;
+        return {
+            icon: source.icon,
+            label: source.label,
+            value: formatPercent(remaining) ?? '—',
+            level: quotaLevel(remaining),
+        };
+    });
+}
+
+function durationLabel(seconds) {
+    if (!finite(seconds) || seconds <= 0)
+        return null;
+    if (seconds === 18000)
+        return 'Sesión (5 h)';
+    if (seconds === 86400)
+        return 'Diaria';
+    if (seconds === 604800)
+        return 'Semanal';
+    if (seconds === 2592000)
+        return 'Mensual';
+    if (seconds % 86400 === 0)
+        return `${seconds / 86400} días`;
+    if (seconds % 3600 === 0)
+        return `${seconds / 3600} h`;
+    return `${Math.round(seconds / 60)} min`;
+}
+
+/** Nombre legible de una ventana de cuota. */
+export function windowLabel(key, windowKey, window) {
+    if (key === 'opencode')
+        return OPENCODE_LABELS[windowKey] ?? windowKey;
+    return durationLabel(window?.windowSeconds) ?? (windowKey === 'primary' ? 'Principal' : 'Secundaria');
+}
+
+/** Hora local de reinicio: «18 dic 12:45». */
+export function formatResetTime(epochMs) {
+    if (!finite(epochMs))
+        return null;
+    const date = new Date(epochMs);
+    if (Number.isNaN(date.getTime()))
+        return null;
+    const pad = number => String(number).padStart(2, '0');
+    return `${date.getDate()} ${MONTHS[date.getMonth()]} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** Hora local hh:mm:ss. */
 export function formatTime(ms) {
-    if (typeof ms !== 'number' || !Number.isFinite(ms))
+    if (!finite(ms))
         return null;
     const date = new Date(ms);
     const pad = number => String(number).padStart(2, '0');
     return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-/** Los grupos de la barra: un grupo por fuente, siempre los dos, para que el
- *  ancho no cambie. Una fuente sin datos queda en «—». */
-export function formatGroups(stats) {
-    return SOURCES.map(source => {
-        const data = stats?.[source.key];
-        const value = data?.available ? formatTokens(data.today?.total) : null;
-        return {icon: source.icon, label: source.label, value: value ?? '—'};
-    });
-}
-
-/** Filas del desglose de tokens de hoy.
- *
- *  En OpenCode la caché y el razonamiento se suman aparte: el total es
- *  entrada + salida + razonamiento + caché. En OpenAI (Codex) la caché ya está
- *  dentro de la entrada y el razonamiento dentro de la salida, así que solo se
- *  nombran como parte de ellas. */
-export function breakdownRows(key, tokens) {
-    if (!tokens || typeof tokens !== 'object')
-        return [];
-
+function opencodeRows(data) {
     const rows = [];
-    const add = (label, value) => {
-        const text = formatTokens(value);
-        if (text !== null)
-            rows.push({label, value: text});
-    };
-
-    add('Entrada', tokens.input);
-    add('Salida', tokens.output);
-
-    if (key === 'openai') {
-        add('Razonamiento (de salida)', tokens.reasoning);
-        const cacheRead = Number.isFinite(tokens.cacheRead) ? tokens.cacheRead : null;
-        const cacheWrite = Number.isFinite(tokens.cacheWrite) ? tokens.cacheWrite : null;
-        if (cacheRead !== null || cacheWrite !== null)
-            add('Caché (de entrada)', (cacheRead ?? 0) + (cacheWrite ?? 0));
-    } else {
-        add('Razonamiento', tokens.reasoning);
-        const cacheRead = Number.isFinite(tokens.cacheRead) ? tokens.cacheRead : null;
-        const cacheWrite = Number.isFinite(tokens.cacheWrite) ? tokens.cacheWrite : null;
-        if (cacheRead !== null || cacheWrite !== null)
-            add('Caché', (cacheRead ?? 0) + (cacheWrite ?? 0));
+    for (const name of ['rolling', 'weekly', 'monthly']) {
+        const window = data.windows?.[name];
+        if (!window)
+            continue;
+        const percent = formatPercent(window.remainingPercent);
+        if (percent !== null)
+            rows.push({label: windowLabel('opencode', name, window), value: `${percent} restante`, kind: 'main'});
+        if (window.status && window.status !== 'ok')
+            rows.push({label: 'Estado', value: window.status, kind: 'detail'});
+        if (window.resetsAt) {
+            const reset = formatResetTime(Date.parse(window.resetsAt));
+            if (reset)
+                rows.push({label: 'Se restablece', value: reset, kind: 'detail'});
+        }
     }
-
     return rows;
 }
 
-function sessionsText(sessions) {
-    if (!sessions)
-        return null;
-    const today = Number.isFinite(sessions.today) ? sessions.today : null;
-    const total = Number.isFinite(sessions.total) ? sessions.total : null;
-    if (today !== null && total !== null)
-        return `${today} hoy · ${total} en total`;
-    if (today !== null)
-        return `${today} hoy`;
-    if (total !== null)
-        return `${total} en total`;
-    return null;
+function openaiRows(data) {
+    const rows = [];
+    for (const name of ['primary', 'secondary']) {
+        const window = data.windows?.[name];
+        if (!window)
+            continue;
+        const percent = formatPercent(window.remainingPercent);
+        if (percent !== null) {
+            rows.push({label: windowLabel('openai', name, window),
+                value: `${percent} restante`, kind: 'main'});
+        }
+        if (finite(window.resetAt)) {
+            const reset = formatResetTime(window.resetAt * 1000);
+            if (reset)
+                rows.push({label: 'Se restablece', value: reset, kind: 'detail'});
+        }
+    }
+
+    if (data.limitReached === true)
+        rows.push({label: 'Estado', value: 'límite alcanzado', kind: 'detail'});
+
+    const credits = data.credits;
+    if (credits) {
+        if (credits.unlimited === true)
+            rows.push({label: 'Créditos', value: 'ilimitados', kind: 'main'});
+        else if (finite(credits.balance))
+            rows.push({label: 'Créditos', value: String(credits.balance), kind: 'main'});
+
+        if (finite(credits.available)) {
+            rows.push({label: 'Reinicios de cuota',
+                value: `${credits.applicable ?? '—'} aplicables / ${credits.available} disponibles`,
+                kind: 'detail'});
+        }
+    }
+    return rows;
 }
 
-/** El menú como datos: una sección por fuente con sus filas `{label, value,
+/** El menú como datos: una sección por proveedor con sus filas `{label, value,
  *  kind}` (`main` o `detail`). Una fuente caída trae `error` y ninguna fila. */
 export function menuSections(stats) {
     return SOURCES.map(source => {
         const data = stats?.[source.key];
-        const section = {key: source.key, title: source.label, error: null, rows: []};
+        const section = {key: source.key, title: source.title, error: null, rows: []};
 
         if (!data?.available) {
             section.error = data?.error || 'sin datos';
             return section;
         }
 
-        const today = formatTokens(data.today?.total);
-        if (data.today && today !== null)
-            section.rows.push({label: 'Hoy', value: today, kind: 'main'});
-
-        const total = formatTokens(data.total?.total);
-        if (data.total && total !== null)
-            section.rows.push({label: 'Total', value: total, kind: 'main'});
-
-        for (const row of breakdownRows(source.key, data.today))
-            section.rows.push({...row, kind: 'detail'});
-
-        const sessions = sessionsText(data.sessions);
-        if (sessions)
-            section.rows.push({label: 'Sesiones', value: sessions, kind: 'main'});
-
-        const cost = formatCost(data.today?.cost);
-        if (cost)
-            section.rows.push({label: 'Coste de hoy', value: cost, kind: 'main'});
-
+        const rows = source.key === 'opencode' ? opencodeRows(data) : openaiRows(data);
+        if (rows.length === 0)
+            section.error = 'sin datos de cuota';
+        else
+            section.rows = rows;
         return section;
     });
 }

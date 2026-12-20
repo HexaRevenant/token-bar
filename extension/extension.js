@@ -1,10 +1,10 @@
-//! Extensión del shell: tokens consumidos hoy por OpenCode y por OpenAI
-//! (Codex) en la barra superior, con el detalle en el menú.
+//! Extensión del shell: cuota restante de OpenCode Go y de OpenAI (Codex) en
+//! la barra superior, con el detalle de cada ventana en el menú.
 //!
-//! No hay daemon: el propio shell ejecuta `helper/token_stats.py` cada pocos
-//! segundos y lee su JSON. El ayudante solo consulta las bases locales en modo
-//! solo lectura y los rollouts de Codex. Si falla una fuente, la otra sigue
-//! funcionando y el menú muestra el error.
+//! No hay daemon: el propio shell ejecuta `helper/quota_stats.py` cada cinco
+//! minutos y lee su JSON. El ayudante lee las credenciales locales (sin
+//! imprimirlas) y consulta los endpoints oficiales de uso. Si falla una fuente,
+//! la otra sigue funcionando y el menú muestra el error.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -15,7 +15,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {TokenIndicator} from './lib/indicator.js';
 import {formatGroups} from './lib/format.js';
 
-const INTERVAL_MS = 5000;
+// Las APIs de cuota se refrescan cada 5 minutos, como opencode-monitor.
+const INTERVAL_MS = 5 * 60 * 1000;
 
 export default class TokenBarExtension extends Extension {
     enable() {
@@ -72,7 +73,7 @@ export default class TokenBarExtension extends Extension {
     }
 
     _scriptPath() {
-        return GLib.build_filenamev([this.path, 'helper', 'token_stats.py']);
+        return GLib.build_filenamev([this.path, 'helper', 'quota_stats.py']);
     }
 
     /** Hook de prueba para `test/carga.sh`: con TOKEN_BAR_TEST_MENU=1 dibuja el

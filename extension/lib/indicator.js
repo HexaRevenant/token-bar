@@ -1,13 +1,14 @@
-/** El botón de la barra: un grupo por fuente (icono, nombre y valor) y un menú
- *  desplegable con hoy, el total y el desglose.
+/** El botón de la barra: un grupo por proveedor (icono, nombre y porcentaje
+ *  restante) y un menú desplegable con todas las ventanas de cuota.
  *
  *  Cada grupo es un St.BoxLayout con tres labels, como en monitor-bar: el icono
- *  va en «Symbols Nerd Font», el texto nombra la fuente y el valor usa la fuente
- *  del panel. El aire entre ellos y entre grupos lo fija stylesheet.css.
+ *  va en «Symbols Nerd Font», el texto nombra al proveedor y el valor usa la
+ *  fuente del panel. El aire entre ellos y entre grupos lo fija stylesheet.css.
  *
- *  La barra muestra los tokens de hoy; el menú se arma con `menuSections` a
- *  partir del último JSON del ayudante. Mientras el menú está abierto, cada
- *  lectura nueva lo vuelve a dibujar.
+ *  La barra muestra el porcentaje restante de la ventana más ajustada; el menú
+ *  se arma con `menuSections` a partir del último JSON del ayudante. Mientras
+ *  el menú está abierto, cada lectura nueva lo vuelve a dibujar. El valor cambia
+ *  de color según el nivel (aviso / peligro).
  */
 
 import Clutter from 'gi://Clutter';
@@ -24,6 +25,7 @@ const ICON_CLASS = 'token-bar-icon';
 const LABEL_CLASS = 'token-bar-label';
 const VALUE_CLASS = 'token-bar-value';
 const SEPARATOR_CLASS = 'token-bar-separator';
+const LEVEL_CLASSES = ['token-bar-level-warn', 'token-bar-level-danger'];
 
 // `GObject.registerClass` es obligatorio: una subclase de `PanelMenu.Button` sin
 // registrar no tiene GType y el shell falla al crearla.
@@ -31,7 +33,7 @@ export const TokenIndicator = GObject.registerClass(
 class TokenIndicator extends PanelMenu.Button {
     constructor() {
         // Con menú (el último argumento en false): un clic abre el detalle.
-        super(0.0, 'Tokens de OpenCode y OpenAI', false);
+        super(0.0, 'Cuota de OpenCode Go y OpenAI', false);
 
         this._box = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._box);
@@ -47,8 +49,8 @@ class TokenIndicator extends PanelMenu.Button {
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (!open)
                 return;
+            // Solo dibuja la última lectura: abrir el menú no consulta las APIs.
             this._renderMenu();
-            this._refreshHandler?.();
         });
     }
 
@@ -93,7 +95,18 @@ class TokenIndicator extends PanelMenu.Button {
                 label.text = group.label;
             if (value && value.text !== group.value)
                 value.text = group.value;
+            if (value)
+                this._applyLevel(value, group.level);
         });
+    }
+
+    _applyLevel(label, level) {
+        for (const name of LEVEL_CLASSES)
+            label.remove_style_class_name(name);
+        if (level === 'warn')
+            label.add_style_class_name('token-bar-level-warn');
+        else if (level === 'danger')
+            label.add_style_class_name('token-bar-level-danger');
     }
 
     _rebuild(list) {
@@ -135,6 +148,7 @@ class TokenIndicator extends PanelMenu.Button {
                 style_class: VALUE_CLASS,
                 y_align: Clutter.ActorAlign.CENTER,
             });
+            this._applyLevel(value, list[index].level);
             group.add_child(icon);
             group.add_child(label);
             group.add_child(value);
@@ -151,7 +165,7 @@ class TokenIndicator extends PanelMenu.Button {
     _renderMenu() {
         this.menu.removeAll();
 
-        const title = new PopupMenu.PopupMenuItem('Uso de tokens', {reactive: false});
+        const title = new PopupMenu.PopupMenuItem('Cuota restante', {reactive: false});
         title.add_style_class_name('token-bar-title');
         this.menu.addMenuItem(title);
 

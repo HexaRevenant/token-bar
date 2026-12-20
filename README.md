@@ -1,10 +1,10 @@
-# token-bar
+# token-bar — cuota de OpenCode Go y OpenAI
 
-Tokens consumidos **hoy** por OpenCode y por OpenAI (Codex) en la barra superior
-de GNOME, con el detalle en el menú:
+Cuota **restante** de OpenCode Go y de OpenAI (Codex) en la barra superior de
+GNOME, con el detalle de cada ventana en el menú:
 
 ```
- OpenCode 174K │  OpenAI 184K
+ OpenCode 40% │  OpenAI 96%
 ```
 
 Los iconos son de Nerd Fonts y se dibujan con **Symbols Nerd Font**; el texto y
@@ -13,8 +13,7 @@ los valores usan la fuente del panel.
 ![Vista previa de token-bar](docs/preview.png)
 
 La barra de arriba es una captura real de la extensión en GNOME Shell 51 (shell
-headless, 1920 px); el menú es una recreación con los mismos datos. Los números
-corresponden al uso real del equipo el 17 de diciembre de 2026.
+headless, 1920 px); el menú es una recreación con los mismos datos.
 
 El indicador va en la **caja derecha** del panel, junto al reloj y antes de los
 iconos del sistema: la caja izquierda ya la ocupa monitor-bar y en 1920 px ambos
@@ -24,54 +23,56 @@ juntos comprimen las etiquetas.
 
 | Lugar | Dato |
 | --- | --- |
-| Barra | Total de tokens de hoy por herramienta; una fuente sin datos queda en «—» |
-| Menú (un clic) | Hoy, total acumulado, desglose de hoy (entrada, salida, razonamiento, caché), sesiones y coste si la fuente lo informa |
+| Barra | Porcentaje **restante** de la ventana más ajustada de cada proveedor; una fuente sin datos queda en «—» |
+| Color del valor | Normal (≥50%), aviso en amarillo (<50%) y peligro en rojo (<20%) |
+| Menú (un clic) | Cada ventana con su % restante, estado si no es normal, hora local de reinicio; en OpenAI también créditos, reinicios de cuota y si el límite está alcanzado |
 | Menú, al pie | Hora de la última lectura y «Actualizar ahora» |
+
+El porcentaje de la barra es siempre **lo que queda** (no lo consumido). Con
+varias ventanas se muestra la más ajustada: por ejemplo, si a OpenCode Go le
+queda 75% en las últimas 5 horas y 40% en la semanal, la barra dice `40%`.
 
 ## De dónde salen los datos
 
-| Fuente | Hoy | Total |
+| Proveedor | Endpoint oficial | Credencial que usa el ayudante |
 | --- | --- | --- |
-| OpenCode | `session_v2` de `~/.local/share/opencode/opencode.db`: sesiones con `time_updated` desde la medianoche local | Todas las filas de `session_v2` |
-| OpenAI (Codex) | Eventos `token_count` de hoy en `~/.codex/sessions/**/rollout-*.jsonl` (`last_token_usage`), solo sesiones con `model_provider = openai` | `SUM(tokens_used)` de `threads` en `state_*.sqlite`, con `model_provider = openai` |
+| OpenCode Go | `GET https://opencode.ai/zen/go/v1/usage` | `opencode-go` en `auth.json` de opencode o, en opencode nuevo que no tiene ese archivo, la fila `integration_id = 'opencode-go'` activa de la tabla `credential` en `opencode.db` |
+| OpenAI (Codex) | `GET https://chatgpt.com/backend-api/wham/usage` | `openai` (oauth) en `auth.json` de opencode o `tokens.access_token` / `tokens.account_id` de `~/.codex/auth.json` |
 
-Sin daemon ni servicio: el shell ejecuta `extension/helper/token_stats.py` cada
-5 segundos, en segundo plano y con un solo proceso a la vez. El ayudante usa
-solo la biblioteca estándar de Python (`sqlite3`, `json`) y abre las bases en
-modo solo lectura (`?mode=ro`), así que lee también lo que OpenCode todavía no
-volcó del WAL sin escribir en su base.
+Sin daemon ni servicio: el shell ejecuta `extension/helper/quota_stats.py` cada
+**5 minutos** (como opencode-monitor), en segundo plano y con un solo proceso a
+la vez. Abrir el menú no consulta las APIs; «Actualizar ahora» fuerza una
+lectura nueva. El ayudante usa solo la biblioteca estándar de Python.
 
-### Cómo se cuentan los tokens
+Las credenciales se leen dentro del proceso del ayudante únicamente para armar
+la cabecera `Authorization` (y `ChatGPT-Account-Id` en OpenAI) hacia el endpoint
+oficial; **nunca se imprimen, guardan ni aparecen en errores o en el JSON**. Los
+errores de la API se reducen a `HTTP <código>` o mensajes fijos, sin cuerpo ni
+cabeceras.
 
-- **OpenCode**: `total = entrada + salida + razonamiento + caché (lectura y
-  escritura)`. El coste sale de la columna `cost` de `session_v2` (USD).
-- **OpenAI (Codex)**: `total = total_tokens = entrada + salida`. La caché de
-  entrada (`cached_input_tokens`) ya está dentro de la entrada y el razonamiento
-  (`reasoning_output_tokens`) dentro de la salida; por eso el menú los muestra
-  como «Caché (de entrada)» y «Razonamiento (de salida)» y no se suman dos
-  veces. Codex no guarda coste local.
-- **Sesiones**: en OpenCode son filas de `session_v2` activas hoy; en OpenAI son
-  hilos de `threads` actualizados hoy.
-- **Coste de hoy**: solo aparece si es mayor que cero; OpenCode redondea a dos
-  decimales y muestra `US$ <0.01` para importes más chicos.
+### Cómo se calcula la cuota restante
 
-### Limitaciones conocidas
+- **OpenCode Go**: la API devuelve `usage.rolling`, `usage.weekly` y
+  `usage.monthly` con `percent` consumido, `status` y `resetsAt`. Restante =
+  `100 − percent`, acotado a `0..100`. La barra usa la ventana con menor
+  restante.
+- **OpenAI (Codex)**: `rate_limit.primary_window` y `secondary_window` traen
+  `used_percent`, `limit_window_seconds` y `reset_at` (segundos epoch). Restante
+  = `100 − used_percent`. El nombre de la ventana sale de su duración: `5 h` →
+  «Sesión (5 h)», `7 días` → «Semanal», `30 días` → «Mensual», etc.
+- **Créditos y reinicios** (OpenAI): `credits.balance` / `credits.unlimited` y
+  `rate_limit_reset_credits` (`available_count`, `applicable_available_count`).
+- **Rutas**: respeta `XDG_DATA_HOME` (por defecto `~/.local/share`) y
+  `CODEX_HOME` (por defecto `~/.codex`).
 
-- OpenCode no guarda tokens por día por mensaje: el total de cada sesión se
-  atribuye al día de su última actividad (`time_updated`). Una sesión que cruza
-  la medianoche suma completa al día en que terminó.
-- En Codex solo se recorren los rollouts cuyo `mtime` cambió desde la medianoche
-  local; un archivo solo puede tener eventos de hoy si se escribió hoy. Después
-  se filtra por la marca de tiempo de cada evento.
-- El contador de OpenCode incluye todas las sesiones de OpenCode, sin importar
-  el proveedor del modelo. El de OpenAI cuenta solo las sesiones de Codex con
-  proveedor `openai`.
-- Los caminos respetan `XDG_DATA_HOME` y `CODEX_HOME` si están definidos; si no,
-  usan `~/.local/share/opencode` y `~/.codex`.
+### Errores y límites
 
-Si una fuente falla (no existe la base, cambió el esquema, falta el ayudante),
-la otra sigue funcionando: la barra muestra «—» para la caída y el menú explica
-el error.
+- Si la API rechaza la credencial (por ejemplo HTTP 401), no hay credencial o
+  la respuesta no trae ventanas, ese proveedor queda en «—» en la barra y el
+  menú muestra el motivo; el otro sigue funcionando.
+- La extensión no renueva tokens OAuth: si un acceso vence o se revoca, el
+  proveedor queda en «—» hasta que opencode o Codex renueven su sesión.
+- Los porcentajes se redondean al entero más cercano para mostrar.
 
 ## Por qué una extensión
 
@@ -87,57 +88,57 @@ cargado en el shell.
 
 Deja la extensión enlazada en
 `~/.local/share/gnome-shell/extensions/token-bar@hexarevenant.github.io` y la
-habilita. GNOME lee ese directorio al iniciar la sesión, así que la barra
-aparece al **cerrar y volver a entrar**. En Wayland no se puede reiniciar el
-shell en caliente.
+habilita. El uuid conserva el nombre `token-bar` para no romper instalaciones
+previas; la aplicación Extensiones la muestra como «Cuota de IA». GNOME lee ese
+directorio al iniciar la sesión, así que la barra aparece al **cerrar y volver a
+entrar**. En Wayland no se puede reiniciar el shell en caliente.
 
 Para deshabilitarla: `gnome-extensions disable token-bar@hexarevenant.github.io`.
-Requiere `python3` (presente en Ubuntu) y, para los iconos, «Symbols Nerd Font»
-(instalada con Nerd Fonts).
+Requiere `python3` (presente en Ubuntu) y, para los iconos, «Symbols Nerd Font».
 
 ## Uso manual del ayudante
 
 ```bash
-python3 extension/helper/token_stats.py --pretty
-python3 extension/helper/token_stats.py --pretty --now 1797769132123
+python3 extension/helper/quota_stats.py --pretty
 ```
 
-`--now` fija el instante en milisegundos epoch, útil para comprobar cómo se
-calcula «hoy» con datos de otro día.
+Imprime el mismo JSON que consume la extensión, sin credenciales. Sirve para ver
+si las APIs responden y qué ventanas devuelven.
 
 ## Estructura
 
 ```
 extension/
-  metadata.json          uuid, nombre y versiones de GNOME (45 a 51)
-  extension.js           activa el indicador, el temporizador y el ayudante
-  stylesheet.css         barra y menú
-  helper/token_stats.py  lectura de OpenCode y de Codex -> JSON
-  lib/format.js          formato de números, coste, hora y filas del menú
-  lib/indicator.js       botón de la barra y menú desplegable
-install.sh               enlace simbólico + habilitación
+  metadata.json            uuid, nombre y versiones de GNOME (45 a 51)
+  extension.js             activa el indicador, el temporizador y el ayudante
+  stylesheet.css           barra, niveles de color y menú
+  helper/quota_stats.py    credenciales + APIs de uso -> JSON de cuota
+  lib/format.js            formato de porcentajes, ventanas, reinicios y menú
+  lib/indicator.js         botón de la barra y menú desplegable
+install.sh                 enlace simbólico + habilitación
 test/
-  token_stats_test.py    ayudante con bases sintéticas (unittest)
-  format.test.js         formato y menú (gjs -m)
-  stylesheet.test.js     sintaxis del CSS y clases usadas (gjs -m)
-  carga.sh               carga real en un gnome-shell --headless aparte
+  quota_stats_test.py      ayudante con fixtures y fetch inyectado (unittest)
+  format.test.js           formato y menú (gjs -m)
+  stylesheet.test.js       sintaxis del CSS y clases usadas (gjs -m)
+  carga.sh                 carga real en un gnome-shell --headless aparte
 docs/
-  preview.png            vista previa: barra real + menú
-  preview-bar.png        captura de la barra (1920 x 32)
+  preview.png              vista previa: barra real + menú
+  preview-bar.png          captura de la barra (1920 x 32)
 ```
 
 ## Tests
 
 ```bash
-python3 test/token_stats_test.py
+python3 test/quota_stats_test.py
 gjs -m test/format.test.js
 gjs -m test/stylesheet.test.js
 ./test/carga.sh          # requiere ./install.sh previo
 ```
 
-`test/carga.sh` levanta un `gnome-shell --headless` en su propio bus D-Bus, sin
-tocar la sesión abierta, habilita la extensión y revisa el log del shell en
-busca de `JS ERROR`. `ACTIVE` es lo esperado. Además, con
-`TOKEN_BAR_TEST_MENU=1`, la extensión dibuja la barra y el menú reales y deja en
-el log las filas creadas (`token-bar-bar`, `token-bar-menu`), que el script
-comprueba.
+Los tests no tocan la red ni las credenciales reales: usan archivos temporales y
+un `fetch` inyectado. `test/carga.sh` levanta un `gnome-shell --headless` en su
+propio bus D-Bus, sin tocar la sesión abierta, habilita la extensión y revisa el
+log del shell en busca de `JS ERROR`. Con `TOKEN_BAR_TEST_MENU=1`, la extensión
+dibuja la barra y el menú reales y deja en el log las filas creadas
+(`token-bar-bar`, `token-bar-menu`), que el script comprueba. `ACTIVE` es lo
+esperado.

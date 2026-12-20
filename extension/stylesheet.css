@@ -32,6 +32,16 @@
     min-width: 4em;
 }
 
+/* Nivel de la cuota restante: aviso por debajo del 50%, peligro por debajo
+ * del 20%. */
+.token-bar-level-warn {
+    color: #f6d32d;
+}
+
+.token-bar-level-danger {
+    color: #ff6b6b;
+}
+
 .token-bar-separator {
     color: rgba(255, 255, 255, 0.35);
     padding: 0 10px;

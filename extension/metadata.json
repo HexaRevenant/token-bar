@@ -1,7 +1,7 @@
 {
   "uuid": "token-bar@hexarevenant.github.io",
-  "name": "Token Bar",
-  "description": "Tokens consumidos hoy por OpenCode y por OpenAI (Codex), siempre visibles en la barra superior.",
+  "name": "Cuota de IA",
+  "description": "Cuota restante de OpenCode Go y de OpenAI (Codex) en la barra superior.",
   "url": "https://github.com/HexaRevenant/token-bar",
   "shell-version": [
     "45",

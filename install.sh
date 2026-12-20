@@ -61,4 +61,4 @@ fi
 echo
 echo "Listo."
 echo "  En la barra:    al iniciar sesión (el shell escanea su directorio una vez)."
-echo "  Prueba rápida:  python3 \"$(pwd)/extension/helper/token_stats.py\" --pretty"
+echo "  Prueba rápida:  python3 \"$(pwd)/extension/helper/quota_stats.py\" --pretty"
