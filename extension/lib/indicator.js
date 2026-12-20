@@ -30,7 +30,9 @@ const SEPARATOR_CLASS = 'token-bar-separator';
 const TAG_CLASS = 'token-bar-window-tag';
 const DOT_CLASS = 'token-bar-dot';
 const DOT_TEXT = '·';
-const ICON_SIZE = 16;
+// 14 px: los logos llenan todo el PNG, así que a 16 se veían más altos que los
+// iconos simbólicos del sistema (13-15 px visibles).
+const ICON_SIZE = 14;
 const LEVEL_CLASSES = ['token-bar-level-warn', 'token-bar-level-danger'];
 
 // `GObject.registerClass` es obligatorio: una subclase de `PanelMenu.Button` sin
