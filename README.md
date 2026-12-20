@@ -163,7 +163,9 @@ test/
   quota_stats_test.py      ayudante con fixtures y fetch inyectado (unittest)
   format.test.js           formato y menú (gjs -m)
   stylesheet.test.js       sintaxis del CSS y clases usadas (gjs -m)
-  carga.sh                 carga real en un gnome-shell --headless aparte
+  carga.sh                 prueba del primer clic en GNOME Shell aislado
+  popup-probe.js           puntero virtual y comprobaciones del menú
+  fixtures/quota.json      cuotas ficticias para la prueba de clic
 docs/
   preview.png              vista previa: barra real + menú
   preview-bar.png          captura de la barra (1920 x 32)
@@ -175,13 +177,15 @@ docs/
 python3 test/quota_stats_test.py
 gjs -m test/format.test.js
 gjs -m test/stylesheet.test.js
-./test/carga.sh          # requiere ./install.sh previo
+./test/carga.sh          # GNOME Shell 51; no requiere instalar la extensión
 ```
 
-Los tests no tocan la red ni las credenciales reales: usan archivos temporales y
-un `fetch` inyectado. `test/carga.sh` levanta un `gnome-shell --headless` en su
-propio bus D-Bus, sin tocar la sesión abierta, habilita la extensión y revisa el
-log del shell en busca de `JS ERROR`. Con `TOKEN_BAR_TEST_MENU=1`, la extensión
-dibuja la barra y el menú reales y deja en el log las filas creadas
-(`token-bar-bar`, `token-bar-menu`), que el script comprueba. `ACTIVE` es lo
-esperado.
+`test/carga.sh` inicia GNOME Shell en una sesión aislada, con cuotas ficticias y
+sin usar tus credenciales. Un puntero virtual hace clic en el indicador. La prueba
+comprueba que el menú sea visible desde el primer clic, muestre los porcentajes,
+las barras y las acciones, y vuelva a abrirse después de cerrarlo.
+
+Para diagnosticar el contenido por separado, `TOKEN_BAR_TEST_MENU=1` registra
+las filas de la barra y el menú (`token-bar-bar`, `token-bar-menu`). La prueba
+de clic desactiva esta opción porque preparar el menú antes de pulsar el indicador
+ocultaría los fallos de apertura.

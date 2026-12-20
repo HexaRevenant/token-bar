@@ -63,6 +63,11 @@ class TokenIndicator extends PanelMenu.Button {
             // Solo dibuja la última lectura: abrir el menú no consulta las APIs.
             this._renderMenu();
         });
+
+        // PopupMenu.open() no emite open-state-changed si el menú está vacío
+        // (GNOME 51 lo corta con isEmpty()). Dibuja el estado inicial para que
+        // el primer clic pueda abrirlo y disparar el redibujo con las lecturas.
+        this._renderMenu();
     }
 
     /** El dueño de la extensión registra aquí qué hacer al pedir un refresco. */

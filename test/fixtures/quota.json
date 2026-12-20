@@ -1,0 +1,47 @@
+{
+  "generatedAt": 1797769507000,
+  "opencode": {
+    "available": true,
+    "error": null,
+    "windows": {
+      "rolling": {
+        "remainingPercent": 75,
+        "usedPercent": 25,
+        "status": "ok",
+        "resetsAt": "2026-12-20T15:30:00Z"
+      },
+      "weekly": {
+        "remainingPercent": 40,
+        "usedPercent": 60,
+        "status": "rate-limited",
+        "resetsAt": "2026-12-23T00:00:00Z"
+      },
+      "monthly": {
+        "remainingPercent": 90,
+        "usedPercent": 10,
+        "status": "ok",
+        "resetsAt": null
+      }
+    }
+  },
+  "openai": {
+    "available": true,
+    "error": null,
+    "windows": {
+      "primary": {
+        "usedPercent": 4,
+        "remainingPercent": 96,
+        "windowSeconds": 604800,
+        "resetAt": 1797841800
+      },
+      "secondary": null
+    },
+    "credits": {
+      "balance": 12,
+      "unlimited": false,
+      "available": 3,
+      "applicable": 2
+    },
+    "limitReached": false
+  }
+}
