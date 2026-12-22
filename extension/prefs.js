@@ -59,19 +59,8 @@ export default class TokenBarPreferences extends ExtensionPreferences {
 
         const credentialsGroup = new Adw.PreferencesGroup({
             title: 'Credenciales manuales',
-            description: 'Si dejas un campo vacío se usan las credenciales guardadas por opencode o Codex.',
+            description: 'OpenCode Go usa las credenciales guardadas por opencode. Para OpenAI, si dejas un campo vacío se usan las credenciales guardadas por opencode o Codex.',
         });
-
-        const opencodeEntry = new Gtk.PasswordEntry();
-        opencodeEntry.width_chars = 28;
-        opencodeEntry.valign = Gtk.Align.CENTER;
-        opencodeEntry.set_text(storedString(initial, 'opencodeGoKey'));
-        const opencodeRow = new Adw.ActionRow({
-            title: 'Clave de OpenCode Go',
-            subtitle: 'opencode.ai/go',
-        });
-        opencodeRow.add_suffix(opencodeEntry);
-        credentialsGroup.add(opencodeRow);
 
         const openaiEntry = new Gtk.PasswordEntry();
         openaiEntry.width_chars = 28;
@@ -122,21 +111,6 @@ export default class TokenBarPreferences extends ExtensionPreferences {
         loginRow.add_suffix(loginButton);
         loginGroup.add(loginRow);
 
-        const openButton = new Gtk.Button({label: 'Abrir opencode.ai/go'});
-        openButton.valign = Gtk.Align.CENTER;
-        openButton.connect('clicked', () => {
-            try {
-                Gio.AppInfo.launch_default_for_uri('https://opencode.ai/go', null);
-            } catch (e) {
-                setStatus(`No pude abrir opencode.ai/go: ${e.message}`);
-                return;
-            }
-            setStatus('Se abrió opencode.ai/go en el navegador. Copia la clave y pégala en el campo de arriba.');
-        });
-        const openRow = new Adw.ActionRow({title: 'Clave de OpenCode Go'});
-        openRow.add_suffix(openButton);
-        loginGroup.add(openRow);
-
         const saveGroup = new Adw.PreferencesGroup({title: 'Guardar'});
         const saveBox = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
@@ -157,7 +131,6 @@ export default class TokenBarPreferences extends ExtensionPreferences {
         saveButton.connect('clicked', () => {
             const data = readCredentials();
             const fields = [
-                ['opencodeGoKey', opencodeEntry],
                 ['openaiAccessToken', openaiEntry],
                 ['openaiAccountId', accountEntry],
             ];
@@ -178,16 +151,14 @@ export default class TokenBarPreferences extends ExtensionPreferences {
 
         const clearButton = new Gtk.Button({label: 'Borrar credenciales manuales'});
         clearButton.connect('clicked', () => {
-            opencodeEntry.set_text('');
             openaiEntry.set_text('');
             accountEntry.set_text('');
             const data = readCredentials();
-            delete data.opencodeGoKey;
             delete data.openaiAccessToken;
             delete data.openaiAccountId;
             try {
                 writeCredentials(data);
-                setStatus('Credenciales manuales borradas; se usarán las de opencode/Codex.');
+                setStatus('Credenciales manuales de OpenAI borradas; se usarán las de opencode/Codex.');
             } catch (e) {
                 setStatus(`No pude borrar las credenciales manuales: ${e.message}`);
             }
